@@ -135,7 +135,10 @@ a:hover{text-decoration:underline}
 .mod .n{font-size:12.5px;font-weight:600;flex:0 0 auto}
 .mod .d{font-size:11.5px;color:var(--text-3);min-width:0}
 .mod .m{margin-left:auto;font:10.5px/1 var(--mono);color:var(--text-3);white-space:nowrap}
-.card .foot{
+.card .links{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.links a{padding:4px 10px;border:1px solid var(--border);border-radius:999px;font-size:12px;color:var(--text-2);text-decoration:none}
+.links a:hover{background:var(--bg-2);color:var(--text)}
+.foot{
   margin-top:14px;padding-top:12px;border-top:1px solid var(--border);
   font-size:11.5px;color:var(--text-3);display:flex;align-items:center;gap:8px;flex-wrap:wrap;
 }
@@ -352,6 +355,7 @@ function isLocalHost() {
   return h === '127.0.0.1' || h === 'localhost' || h === '::1' || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
 }
 const REPO_URL = 'https://github.com/hanxi507-coder/bedrock-suite';
+const LIVE_URL = 'https://hanxi507-coder.github.io/bedrock-suite/';
 
 function openAbout() {
   const zf = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
@@ -376,10 +380,16 @@ function openAbout() {
     </div>
     ${isLocalHost()
       ? `<p>四个源站也可以单独打开：${MODS.map(m => `<a href="http://127.0.0.1:${m.port}/" target="_blank" rel="noopener">${m.label} :${m.port}</a>`).join(' · ')}。
-           本入口跑在 <b>:8770</b>，页面由 <b>sync.js</b> 从各站构建产物拷进 <b>pages/</b>，改完源站跑一次即可。</p>`
+           本入口跑在 <b>:8770</b>，页面由 <b>sync.js</b> 从各站构建产物拷进 <b>pages/</b>，改完源站跑一次即可。
+           线上版本：<a href="${LIVE_URL}" target="_blank" rel="noopener">hanxi507-coder.github.io/bedrock-suite</a>。</p>`
       : `<p>四个模块都是同一份构建产物，直接内嵌在这个页面里（<b>pages/</b> 目录），互不干扰、切走不丢状态。
            源码与四个可单独运行的原始站点在 <a href="${REPO_URL}" target="_blank" rel="noopener">GitHub 仓库</a>，
            本页地址 <b>${location.origin + location.pathname}</b>。</p>`}
+    <div class="links">
+      <a href="${LIVE_URL}" target="_blank" rel="noopener">线上版本</a>
+      <a href="${REPO_URL}" target="_blank" rel="noopener">GitHub 仓库</a>
+      <a href="${REPO_URL}#readme" target="_blank" rel="noopener">说明文档</a>
+    </div>
     <div class="foot">
       <img src="pages/avatar.png" alt="">
       <span>© 2026 汉西 · Hancy · 与 AI 协作完成 · vibe coding</span>

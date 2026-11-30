@@ -14,6 +14,8 @@
 **线上版本：<https://hanxi507-coder.github.io/bedrock-suite/>**（GitHub Pages，`main` 分支根目录直出）。
 线上把同一份 `pages/*.html` 直接内嵌，四个模块显示为「内置」；本地跑时「关于」里给的是上面那四个独立端口。
 
+![桌面截图](preview.png)
+
 ## 为什么不合成一个页面
 
 四个站点各自带一整套 CSS 变量、同名 ID（`#list`、`#tree`、`#stage`…）和同名全局函数（`render`、`boot`…），合并就要重写命名空间；`动画查询` 单个产物已经 900 KB+，全塞进一个文件既难维护也拖慢首屏。所以这里做的是**同源 iframe 外壳**：
@@ -79,3 +81,7 @@ node server.js            # 或 node server.js 8771
 ## 服务端
 
 `server.js` 只做静态读取：`no-store`、`nosniff`，路径先 `path.resolve` 再校验必须落在本目录内（`..`、`%2e%2e`、`%00` 一律 400/403）。
+
+## License
+
+MIT © 2026 汉西 Hancy，见 [LICENSE](LICENSE)。四个模块的构建产物来自各自仓库（`bedrock-anim-lab` / `bedrock-geo-lab` / `bedrock-anim-query` / `bedrock-ctrl-lab`），数据来自 Mojang 官方的 `bedrock-samples`。
