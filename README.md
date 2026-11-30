@@ -2,12 +2,14 @@
 
 把四个原本各自独立的单文件工具放进同一个入口，共用一套主题与界面缩放；每个模块仍跑在自己的 iframe 里，切走不销毁，切回来还是原来的状态。
 
-| 模块 | 原项目目录 | 独立端口 |
+| 模块 | 源站目录 | 独立端口 |
 | --- | --- | --- |
-| 动画叠加 | `D:\scripts\bedrock-anim-lab` | 8765 |
-| 几何结构 | `D:\scripts\bedrock-geo-lab` | 8767 |
-| 动画查询 | `D:\scripts\bedrock-anim-query` | 8768 |
-| 控制器 | `D:\scripts\bedrock-ctrl-lab` | 8769 |
+| 动画叠加 | `bedrock-anim-lab/` | 8765 |
+| 几何结构 | `bedrock-geo-lab/` | 8767 |
+| 动画查询 | `bedrock-anim-query/` | 8768 |
+| 控制器 | `bedrock-ctrl-lab/` | 8769 |
+
+四个源站默认与本仓库**同级**（改动前先各自 `node build.js`，再用 `sync.js` 同步进来）；目录名不同时用参数或环境变量指定源站根目录，见下文「用法」。
 
 整合外壳自己跑在 **8770**：`http://127.0.0.1:8770/`
 
@@ -43,7 +45,7 @@ bedrock-suite/
 ## 部署到 GitHub Pages
 
 ```
-cd D:\scripts\bedrock-suite
+# 在仓库根目录
 node sync.js            # 先同步四个源站的最新构建产物
 git add -A && git commit -m "chore: 同步构建产物"
 git push origin main    # Pages 会在 30 秒左右重建
@@ -55,13 +57,17 @@ Pages 设置：`Settings → Pages → Build and deployment` 选 **Deploy from a
 
 ## 用法
 
-```powershell
-# 1) 改完任意源站后，先把源站构建一遍（各站的 build 脚本）
-cd D:\scripts\bedrock-anim-query ; node build.js      # 举例
+```bash
+# 1) 改完任意源站后，先把源站构建一遍（各站有自己的 build 脚本）
+cd bedrock-anim-query && node build.js     # 举例
 
-# 2) 同步到外壳
-cd D:\scripts\bedrock-suite ; node sync.js
+# 2) 同步到外壳（默认去同级目录找四个源站）
+cd ../bedrock-suite && node sync.js
 #   ok anim 176 KB · geo 85 KB · query 922 KB · ctrl 207 KB
+
+#    源站不在同级时指定根目录：
+#   node sync.js /path/to/sites
+#   SUITE_SRC=/path/to/sites node sync.js
 
 # 3) 起服务
 node server.js            # 或 node server.js 8771

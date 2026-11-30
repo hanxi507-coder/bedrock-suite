@@ -1,5 +1,8 @@
 /* 把四个单文件站点同步进 suite 的 pages/ 目录
-   用法：node sync.js
+   用法：
+     node sync.js                 # 默认去本目录的同级目录里找四个源站
+     node sync.js ../my-sites     # 或指定源站根目录
+     SUITE_SRC=/path/to/sites node sync.js
    只复制构建产物 index.html 与它运行时需要的图片，不改源文件。 */
 const fs = require('fs');
 const path = require('path');
@@ -7,6 +10,8 @@ const crypto = require('crypto');
 
 const ROOT = __dirname;
 const OUT = path.join(ROOT, 'pages');
+// 源站根目录：命令行参数 > 环境变量 > 本目录的上一级（即四个源站与本仓库同级）
+const SRC_ROOT = path.resolve(process.argv[2] || process.env.SUITE_SRC || path.join(ROOT, '..'));
 
 const SITES = [
   { key: 'anim',  dir: 'bedrock-anim-lab',   label: '动画叠加', desc: '资源包 animations/*.json 叠加台' },
@@ -16,12 +21,13 @@ const SITES = [
 ];
 
 fs.mkdirSync(OUT, { recursive: true });
+console.log('源站根目录  ' + SRC_ROOT + '\n');
 
 const manifest = [];
 let fail = 0;
 
 for (const site of SITES) {
-  const src = path.join('D:\\scripts', site.dir, 'index.html');
+  const src = path.join(SRC_ROOT, site.dir, 'index.html');
   if (!fs.existsSync(src)) {
     console.error('MISS  ' + site.key + '  ' + src);
     fail++;
