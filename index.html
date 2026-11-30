@@ -110,11 +110,13 @@ a:hover{text-decoration:underline}
 
 /* ---------- 缩放弹层 ---------- */
 .pop{
-  position:fixed;top:8px;right:12px;z-index:70;width:248px;
+  position:fixed;top:64px;right:12px;z-index:70;width:248px;
   padding:13px 14px 12px;border:1px solid var(--border);border-radius:var(--r);
   background:var(--card);box-shadow:0 14px 38px rgba(0,0,0,.28);
 }
-.pop .uph{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.pop .uph{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+  .pop .pop-x{margin-left:auto;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:none;color:var(--text-3);font-size:13px;line-height:1;cursor:pointer}
+  .pop .pop-x:hover{background:var(--hover);color:var(--text)}
 .pop .uph span{color:var(--text-2);font-size:12px;font-variant-numeric:tabular-nums}
 .pop input[type=range]{width:100%;accent-color:var(--accent);margin:0 0 10px}
 .pop .uprow{display:flex;gap:6px}
@@ -203,7 +205,7 @@ a:hover{text-decoration:underline}
 </main>
 
 <div class="pop" id="uiPop" role="dialog" aria-label="调整界面大小" hidden>
-  <div class="uph"><b>界面大小</b><span id="uiPct">100%</span></div>
+  <div class="uph"><b>界面大小</b><span id="uiPct">100%</span><button class="pop-x" id="uiClose" type="button" aria-label="关闭界面大小" title="关闭">✕</button></div>
   <input type="range" id="uiRange" min="80" max="150" step="5" value="100" aria-label="界面缩放百分比">
   <div class="uprow">
     <button class="btn" type="button" data-ui="90">小 90%</button>
@@ -496,6 +498,11 @@ function mountSuite(d) {
     else if (k === 'theme') suiteTheme();
     else if (k === 'about') suiteAbout();
   });
+  d.addEventListener('click', e => {
+    if ($('#uiPop').hidden) return;
+    if (e.target.closest && e.target.closest('[data-suite="ui"]')) return;
+    toggleUiPop(false);
+  }, true);
   if (!bar.dataset.keys) {
     bar.dataset.keys = '1';
     d.addEventListener('keydown', e => {
@@ -564,6 +571,7 @@ function boot() {
     const b = e.target.closest('button[data-ui]');
     if (b) setUi(b.dataset.ui);
   });
+  $('#uiClose').addEventListener('click', () => toggleUiPop(false));
   $('#btnAbout').addEventListener('click', openAbout);
 
   document.addEventListener('click', e => {
