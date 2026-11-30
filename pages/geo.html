@@ -1,0 +1,1241 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bedrock Geo Lab · .geo.json 结构与检查</title>
+<style>
+:root{
+  --bg:#09090B; --bg-2:#111113; --card:#141417; --hover:#1C1C21; --border:#27272A;
+  --text:#F4F4F5; --text-2:#A1A1AA; --text-3:#71717A; --accent:#6366F1;
+  --amber:#F59E0B; --red:#E5484D; --green:#22C55E; --sky:#38BDF8;
+  --r:8px; --r-lg:12px;
+  --t-fast:140ms cubic-bezier(.4,0,.2,1);
+  --font:ui-sans-serif,-apple-system,"Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+html[data-theme="light"]{
+  --bg:#FAFAFA; --bg-2:#F4F4F5; --card:#FFFFFF; --hover:#F4F4F5; --border:#E4E4E7;
+  --text:#18181B; --text-2:#52525B; --text-3:#71717A; --accent:#4F46E5;
+  --amber:#B45309; --red:#C9333A; --green:#15803D; --sky:#0369A1;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--text); font:13px/1.5 var(--font);
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit}
+.icon{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- 顶栏 ---------- */
+.nav{
+  position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;
+  padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--border);
+}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{
+  width:32px;height:32px;border-radius:9px;border:1px solid var(--border);background:var(--bg-2);
+  display:grid;place-items:center;flex:none;
+}
+.mark svg{width:18px;height:18px}
+.brand .t1{font-weight:600;letter-spacing:-.01em;font-size:14px;line-height:1.2}
+.brand .t2{color:var(--text-3);font-size:11px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spacer{flex:1 1 auto}
+.btn{
+  display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;
+  border-radius:var(--r);border:1px solid var(--border);background:var(--bg-2);color:var(--text);
+  cursor:pointer;transition:background var(--t-fast),border-color var(--t-fast),color var(--t-fast);
+  white-space:nowrap;
+}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.icon-btn{width:34px;padding:0;justify-content:center}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--text-2)}
+.btn.ghost:hover{background:var(--hover);color:var(--text)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+select.btn{padding-right:8px}
+#selSample{width:auto;min-width:96px;max-width:38vw;flex:0 0 auto}
+select.btn option{background:var(--card);color:var(--text)}
+
+/* ---------- 布局 ---------- */
+.wrap{
+  display:grid;grid-template-columns:300px minmax(0,1fr) 340px;
+  gap:0;height:calc(100vh - 57px);min-height:0;
+}
+.pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.pane + .pane{border-left:1px solid var(--border)}
+.pane-head{
+  display:flex;align-items:center;gap:8px;padding:10px 14px;height:44px;flex:none;
+  border-bottom:1px solid var(--border);background:var(--bg);
+}
+.pane-head .h{font-size:12px;font-weight:600;color:var(--text-2);letter-spacing:.02em;flex:none;white-space:nowrap}
+.pane-head .count{color:var(--text-3);font:11px/1 var(--mono);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pane-body{overflow:auto;min-height:0;flex:1 1 auto}
+
+/* ---------- 树 ---------- */
+.tree{padding:6px 0 24px}
+.node{
+  display:flex;align-items:center;gap:6px;padding:5px 12px 5px 0;cursor:pointer;
+  border-left:2px solid transparent;min-height:28px;
+}
+.node:hover{background:var(--hover)}
+.node.sel{background:color-mix(in srgb,var(--accent) 14%,transparent);border-left-color:var(--accent)}
+.node .caret{
+  width:18px;height:18px;flex:none;display:grid;place-items:center;color:var(--text-3);
+  border:0;background:none;cursor:pointer;border-radius:4px;
+}
+.node .caret:hover{background:var(--hover);color:var(--text)}
+.node .caret.empty{visibility:hidden}
+.node .nm{font:12px/1.35 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
+.node .tag{
+  font:10px/1 var(--mono);color:var(--text-3);border:1px solid var(--border);border-radius:999px;
+  padding:2px 5px;flex:none;
+}
+.node .tag.warn{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
+.node .tag.err{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent)}
+.node .dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--text-3)}
+.node .dot.ok{background:var(--green);opacity:.55}
+.node{flex-wrap:wrap;row-gap:1px}
+.node .node-locs{
+  flex:0 0 100%;min-width:0;display:flex;align-items:baseline;gap:5px;
+  padding:0 12px 4px 36px;font:10.5px/1.35 var(--mono);color:var(--text-2);
+}
+.node .node-locs b{
+  flex:none;font:9px/1 var(--mono);font-weight:500;letter-spacing:.04em;
+  color:var(--text-3);border:1px solid var(--border);border-radius:3px;padding:2px 3px 1px;
+}
+.node .node-locs span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loc-list{display:flex;flex-wrap:wrap;gap:6px;margin:1px 0}
+.loc-chip{
+  display:inline-flex;align-items:baseline;gap:6px;border:1px solid var(--border);
+  border-radius:6px;padding:2px 7px;background:var(--bg-2);font:11px/1.5 var(--mono);
+}
+.loc-chip b{font-weight:500;color:var(--text);word-break:break-all}
+.loc-chip i{font-style:normal;color:var(--text-3);white-space:nowrap}
+.empty-state{padding:28px 16px;color:var(--text-3);font-size:12px;line-height:1.7;text-align:center}
+.empty-state code{font:11px/1 var(--mono);background:var(--bg-2);border:1px solid var(--border);border-radius:4px;padding:1px 4px}
+
+/* ---------- 详情 ---------- */
+.detail{padding:14px 16px 40px;max-width:920px}
+.detail h2{font:600 15px/1.3 var(--mono);margin:0 0 4px;letter-spacing:-.01em;word-break:break-all}
+.detail .sub{color:var(--text-3);font-size:11px;margin-bottom:14px}
+.grid-kv{display:grid;grid-template-columns:88px minmax(0,1fr);gap:6px 12px;margin:0 0 18px}
+.grid-kv dt{color:var(--text-3);font-size:11.5px;padding-top:1px}
+.grid-kv dd{margin:0;font:12px/1.5 var(--mono);word-break:break-all}
+.grid-kv dd.muted{color:var(--text-3)}
+.sec-t{
+  display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:11.5px;font-weight:600;
+  color:var(--text-2);letter-spacing:.02em;text-transform:none;
+}
+.sec-t .line{flex:1 1 auto;height:1px;background:var(--border)}
+.cubes{width:100%;border-collapse:separate;border-spacing:0;font:11.5px/1.4 var(--mono)}
+.cubes th{
+  text-align:left;color:var(--text-3);font-weight:500;font-size:10.5px;letter-spacing:.04em;
+  text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg)
+}
+.cubes td{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top;white-space:nowrap}
+.cubes tr:hover td{background:var(--hover)}
+.cubes td.wrap{white-space:normal;word-break:break-all;color:var(--text-2)}
+.cubes .bad{color:var(--red)}
+.cubes .warn{color:var(--amber)}
+.hint{color:var(--text-3);font-size:11.5px;line-height:1.7}
+
+/* ---------- 检查 ---------- */
+.issues{padding:10px 12px 30px}
+.group{margin-bottom:14px}
+.group-h{
+  display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--text-2);
+  margin:0 0 6px;letter-spacing:.02em;
+}
+.group-h .n{color:var(--text-3);font:10px/1 var(--mono)}
+.issue{
+  display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer;
+  border:1px solid transparent;font-size:11.5px;line-height:1.55;
+}
+.issue:hover{background:var(--hover);border-color:var(--border)}
+.issue .lv{width:6px;height:6px;border-radius:50%;margin-top:5px;flex:none}
+.issue.error .lv{background:var(--red)}
+.issue.warn .lv{background:var(--amber)}
+.issue.info .lv{background:var(--text-3)}
+.issue .txt{flex:1 1 auto;min-width:0;color:var(--text-2);word-break:break-word}
+.issue .txt b{color:var(--text);font:11.5px/1.5 var(--mono);font-weight:500}
+.ok-note{color:var(--text-3);font-size:12px;padding:8px}
+
+/* ---------- UV ---------- */
+.uvsec{flex:none;border-top:1px solid var(--border);background:var(--bg);padding:10px 12px 12px}
+.uvhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.uvhead .h{font-size:11px;font-weight:600;color:var(--text-2);letter-spacing:.02em}
+.uvhead .dims{font:10.5px/1 var(--mono);color:var(--text-3)}
+.uvhead .spacer{flex:1}
+.uvbox{position:relative;overflow:auto;max-height:220px}
+#uv{display:block;image-rendering:pixelated;border:1px solid var(--border);border-radius:6px;background:var(--bg-2)}
+.uvlegend{display:flex;gap:10px;margin-top:6px;font:10.5px/1 var(--mono);color:var(--text-3);flex-wrap:wrap}
+.uvlegend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+
+/* ---------- 弹窗 / 提示 ---------- */
+#modal{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:20px}
+#modal.open{display:flex}
+#modal .bd{position:absolute;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(2px)}
+#modal .pn{
+  position:relative;width:min(680px,100%);max-height:85vh;display:flex;flex-direction:column;
+  background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);
+  box-shadow:0 24px 60px rgba(0,0,0,.45);animation:pop 200ms cubic-bezier(.2,.8,.3,1)
+}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.99)}to{opacity:1;transform:none}}
+#modal .hd{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
+#modal .hd h3{margin:0;font-size:14px;font-weight:600;flex:1}
+#modal .bd2{padding:16px;overflow:auto}
+#modal .ft{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+#modal textarea{
+  width:100%;min-height:220px;resize:vertical;background:var(--bg-2);color:var(--text);
+  border:1px solid var(--border);border-radius:var(--r);padding:10px;font:12px/1.5 var(--mono)
+}
+#toasts{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{
+  display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);
+  color:var(--text);padding:8px 12px;border-radius:999px;font-size:12px;
+  box-shadow:0 10px 30px rgba(0,0,0,.35);animation:pop 160ms ease
+}
+/* ---------- 结构图 ---------- */
+.tabs{display:flex;gap:2px;background:var(--bg-2);border:1px solid var(--border);border-radius:var(--r);padding:2px}
+.tab{
+  border:0;background:transparent;color:var(--text-3);font-size:11.5px;height:24px;padding:0 9px;
+  border-radius:5px;cursor:pointer;transition:background var(--t-fast),color var(--t-fast)
+}
+.tab:hover{color:var(--text)}
+.tab.on{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.diagram-bar{
+  display:flex;align-items:center;gap:6px;padding:8px 14px;border-bottom:1px solid var(--border);
+  flex:none;background:var(--bg);
+}
+.diagram-bar .hint2{color:var(--text-3);font-size:11px;margin-left:4px}
+.diagram-wrap{flex:1 1 auto;overflow:auto;min-height:0;background:var(--bg-2)}
+#diagram{display:block;margin:0;background:transparent}
+#diagram .n{cursor:pointer}
+#diagram .n rect{transition:fill var(--t-fast),stroke var(--t-fast)}
+#diagram .n:hover rect{stroke:var(--text-2)}
+#diagram .n text{pointer-events:none;user-select:none}
+#diagram .n:focus{outline:none}
+#diagram .n:focus-visible rect{stroke:var(--accent);stroke-width:1.6;stroke-dasharray:3 2}
+#diagram .edge{fill:none;stroke:var(--text-3);stroke-width:1;opacity:.45}
+#diagram .edge.on{stroke:var(--accent);opacity:.95;stroke-width:1.4}
+/* ---------- 响应式 ---------- */
+@media (max-width: 1180px){
+  .wrap{grid-template-columns:260px minmax(0,1fr) 300px}
+}
+@media (max-width: 980px){
+  .wrap{grid-template-columns:minmax(0,1fr);height:auto}
+  .pane + .pane{border-left:0;border-top:1px solid var(--border)}
+  .pane-body{max-height:none;overflow:visible}
+  .tree{max-height:44vh;overflow:auto}
+  .detail{max-width:none}
+  .nav{flex-wrap:wrap;row-gap:8px;padding:10px 12px}
+  .brand{flex:1 1 100%}
+  .btn .lbl{display:none}
+  .btn{padding:0 10px}
+  .btn.icon-btn{width:34px}
+  .uvbox{max-height:180px}
+  #selSample{width:100%;max-width:none;flex:1 1 auto}
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.01ms !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5"/><path d="M12 12v9"/><path d="M12 12L4 7.5"/>
+      </svg>
+    </span>
+    <span style="min-width:0">
+      <span class="t1" style="display:block">Bedrock Geo Lab</span>
+      <span class="t2" id="fileLabel" style="display:block">未载入文件 · 先选一个示例</span>
+    </span>
+  </div>
+  <span class="spacer"></span>
+  <button class="btn primary" id="btnImport" type="button">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+    <span class="lbl">导入 geo JSON</span>
+  </button>
+  <button class="btn" id="btnPaste" type="button">
+    <svg class="icon" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/></svg>
+    <span class="lbl">粘贴</span>
+  </button>
+  <select class="btn" id="selSample" aria-label="示例模型">
+    <option value="">示例…</option>
+  </select>
+  <button class="btn icon-btn" id="btnTheme" type="button" aria-label="切换主题" title="切换深色 / 浅色">
+    <svg class="icon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  </button>
+  <button class="btn icon-btn" id="btnAbout" type="button" aria-label="关于" title="关于">
+    <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+  </button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+
+<main class="wrap">
+  <!-- 左：模型 + 骨骼树 -->
+  <section class="pane" aria-label="骨骼层级">
+    <div class="pane-head">
+      <span class="h">骨骼层级</span>
+      <span class="count" id="treeCount"></span>
+      <span class="spacer" style="flex:1"></span>
+      <button class="btn icon-btn" id="btnExpand" type="button" aria-label="全部展开" title="全部展开">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/><path d="M7 5l5 5 5-5" opacity=".45"/></svg>
+      </button>
+      <button class="btn icon-btn" id="btnCollapse" type="button" aria-label="全部收起" title="全部收起">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/><path d="M7 19l5-5 5 5" opacity=".45"/></svg>
+      </button>
+    </div>
+    <div class="pane-body">
+      <div id="modelSwitch" style="display:none;padding:8px 12px;border-bottom:1px solid var(--border)"></div>
+      <div class="tree" id="tree" role="tree" aria-label="骨骼树"></div>
+    </div>
+  </section>
+
+  <!-- 中：详情 -->
+  <section class="pane" aria-label="骨骼详情">
+    <div class="pane-head">
+      <div class="tabs" role="tablist" aria-label="中间面板视图">
+        <button class="tab on" type="button" data-view="detail" role="tab" aria-selected="true">详情</button>
+        <button class="tab" type="button" data-view="tree" role="tab" aria-selected="false">结构图</button>
+      </div>
+      <span class="count" id="detailCount"></span>
+    </div>
+    <div class="pane-body" id="detailWrap" style="display:flex;flex-direction:column">
+      <div class="detail" id="detail"></div>
+    </div>
+    <div class="pane-body" id="diagramWrap" style="display:none;flex-direction:column">
+      <div class="diagram-bar">
+        <button class="btn icon-btn" type="button" id="zoomOut" aria-label="缩小" title="缩小">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14"/></svg>
+        </button>
+        <span class="hint2" id="zoomLabel">100%</span>
+        <button class="btn icon-btn" type="button" id="zoomIn" aria-label="放大" title="放大">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </button>
+        <button class="btn" type="button" id="zoomFit" style="height:28px;font-size:11.5px">适应宽度</button>
+        <span class="spacer" style="flex:1"></span>
+        <span class="hint2" id="diagramHint"></span>
+      </div>
+      <div class="diagram-wrap" id="diagramWrapInner">
+        <svg id="diagram" role="tree" aria-label="骨骼层级图"></svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右：检查 + UV -->
+  <section class="pane" aria-label="检查结果">
+    <div class="pane-head">
+      <span class="h">检查结果</span>
+      <span class="count" id="issueCount"></span>
+      <span class="spacer" style="flex:1"></span>
+      <button class="btn icon-btn" id="btnRecheck" type="button" aria-label="重新检查" title="重新检查">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+      </button>
+    </div>
+    <div class="pane-body" style="display:flex;flex-direction:column">
+      <div class="issues" id="issues" style="flex:1 1 auto"></div>
+    </div>
+    <div class="uvsec">
+      <div class="uvhead">
+        <span class="h">UV 覆盖</span>
+        <span class="dims" id="uvDims">—</span>
+        <span class="spacer"></span>
+        <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-2)">
+          <input type="checkbox" id="uvAll" style="accent-color:var(--accent)"> 整个模型
+        </label>
+      </div>
+      <div class="uvbox"><canvas id="uv" width="300" height="160" aria-label="UV 覆盖示意"></canvas></div>
+      <div class="uvlegend">
+        <span><i style="background:color-mix(in srgb,var(--accent) 40%,transparent);outline:1px solid var(--accent)"></i>当前骨骼</span>
+        <span><i style="background:color-mix(in srgb,var(--text-3) 22%,transparent)"></i>其他骨骼</span>
+        <span><i style="background:color-mix(in srgb,var(--red) 35%,transparent);outline:1px solid var(--red)"></i>越界</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="bd" data-close></div>
+  <div class="pn">
+    <div class="hd">
+      <h3 id="modalTitle">粘贴 geo JSON</h3>
+      <button class="btn icon-btn" type="button" data-close aria-label="关闭">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="bd2" id="modalBody"></div>
+    <div class="ft" id="modalFoot"></div>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+/* ============ 示例数据（由 build.js 注入） ============ */
+const GEO_SAMPLES = [{"key":"armor_stand","label":"盔甲架 · 经典人形","file":"entity/armor_stand.geo.json","formatVersion":"1.12.0","models":[{"id":"geometry.armor_stand","texture":{"w":64,"h":64},"visibleBounds":{"w":1.5,"offset":[0,0.5,0]},"bones":[{"name":"baseplate","cubes":[{"origin":[-6,0,-6],"size":[12,1,12],"uv":[0,32]}]},{"name":"waist","cubes":[],"parent":"baseplate","pivot":[0,12,0]},{"name":"body","cubes":[{"origin":[-6,21,-1.5],"size":[12,3,3],"uv":[0,26]},{"origin":[-3,14,-1],"size":[2,7,2],"uv":[16,0]},{"origin":[1,14,-1],"size":[2,7,2],"uv":[48,16]},{"origin":[-4,12,-1],"size":[8,2,2],"uv":[0,48]}],"parent":"waist","pivot":[0,24,0]},{"name":"head","cubes":[{"origin":[-1,24,-1],"size":[2,7,2],"uv":[0,0]}],"parent":"body","pivot":[0,24,0]},{"name":"hat","cubes":[{"origin":[-4,24,-4],"size":[8,8,8],"uv":[32,0]}],"parent":"head","pivot":[0,24,0]},{"name":"leftarm","cubes":[{"origin":[5,12,-1],"size":[2,12,2],"uv":[32,16]}],"parent":"body","pivot":[5,22,0],"mirror":true},{"name":"leftitem","cubes":[],"parent":"leftarm","pivot":[6,15,1]},{"name":"leftleg","cubes":[{"origin":[0.9,1,-1],"size":[2,11,2],"uv":[40,16]}],"parent":"body","pivot":[1.9,12,0],"mirror":true},{"name":"rightarm","cubes":[{"origin":[-7,12,-1],"size":[2,12,2],"uv":[24,0]}],"parent":"body","pivot":[-5,22,0]},{"name":"rightitem","cubes":[],"parent":"rightarm","pivot":[-6,15,1]},{"name":"rightleg","cubes":[{"origin":[-2.9,1,-1],"size":[2,11,2],"uv":[8,0]}],"parent":"body","pivot":[-1.9,12,0]}]}]},{"key":"horse","label":"马（v1）· 1.8 老格式：无 parent","file":"entity/horse_v1.geo.json","formatVersion":"1.8.0","models":[{"id":"geometry.horse","texture":{"w":128,"h":128},"visibleBounds":{},"bones":[{"name":"Body","cubes":[{"origin":[-5,11,-10],"size":[10,10,24],"uv":[0,34]}],"pivot":[0,13,9],"rotation":[0,0,0]},{"name":"TailA","cubes":[{"origin":[-1,20,14],"size":[2,2,3],"uv":[44,0]}],"pivot":[0,21,14],"rotation":[-65,0,0]},{"name":"TailB","cubes":[{"origin":[-1.5,19,17],"size":[3,4,7],"uv":[38,7]}],"pivot":[0,21,14],"rotation":[-65,0,0]},{"name":"TailC","cubes":[{"origin":[-1.5,21.5,23],"size":[3,4,7],"uv":[24,3]}],"pivot":[0,21,14],"rotation":[-80.34,0,0]},{"name":"Leg1A","cubes":[{"origin":[1.5,8,8.5],"size":[4,9,5],"uv":[78,29]}],"pivot":[4,15,11],"rotation":[0,0,0]},{"name":"Leg1B","cubes":[{"origin":[2,3,9.5],"size":[3,5,3],"uv":[78,43]}],"pivot":[4,8,11],"rotation":[0,0,0]},{"name":"Leg1C","cubes":[{"origin":[1.5,-0.1,9],"size":[4,3,4],"uv":[78,51]}],"pivot":[4,8,11],"rotation":[0,0,0]},{"name":"Leg2A","cubes":[{"origin":[-5.5,8,8.5],"size":[4,9,5],"uv":[96,29]}],"pivot":[-4,15,11],"rotation":[0,0,0]},{"name":"Leg2B","cubes":[{"origin":[-5,3,9.5],"size":[3,5,3],"uv":[96,43]}],"pivot":[-4,8,11],"rotation":[0,0,0]},{"name":"Leg2C","cubes":[{"origin":[-5.5,-0.1,9],"size":[4,3,4],"uv":[96,51]}],"pivot":[-4,8,11],"rotation":[0,0,0]},{"name":"Leg3A","cubes":[{"origin":[2.1,8,-10.1],"size":[3,8,4],"uv":[44,29]}],"pivot":[4,15,-8],"rotation":[0,0,0]},{"name":"Leg3B","cubes":[{"origin":[2.1,3,-9.6],"size":[3,5,3],"uv":[44,41]}],"pivot":[4,8,-8],"rotation":[0,0,0]},{"name":"Leg3C","cubes":[{"origin":[1.6,-0.1,-10.1],"size":[4,3,4],"uv":[44,51]}],"pivot":[4,8,-8],"rotation":[0,0,0]},{"name":"Leg4A","cubes":[{"origin":[-5.1,8,-10.1],"size":[3,8,4],"uv":[60,29]}],"pivot":[-4,15,-8],"rotation":[0,0,0]},{"name":"Leg4B","cubes":[{"origin":[-5.1,3,-9.6],"size":[3,5,3],"uv":[60,41]}],"pivot":[-4,8,-8],"rotation":[0,0,0]},{"name":"Leg4C","cubes":[{"origin":[-5.6,-0.1,-10.1],"size":[4,3,4],"uv":[60,51]}],"pivot":[-4,8,-8],"rotation":[0,0,0]},{"name":"Head","cubes":[{"origin":[-2.5,25,-11.5],"size":[5,5,7],"uv":[0,0]}],"pivot":[0,20,-10],"rotation":[30,0,0]},{"name":"UMouth","cubes":[{"origin":[-2,27.05,-17],"size":[4,3,6],"uv":[24,18]}],"parent":"head","pivot":[0,20.05,-10],"rotation":[0,0,0]},{"name":"LMouth","cubes":[{"origin":[-2,25,-16.5],"size":[4,2,5],"uv":[24,27]}],"parent":"head","pivot":[0,20,-10],"rotation":[0,0,0]},{"name":"Ear1","cubes":[{"origin":[0.45,29,-6],"size":[2,3,1],"uv":[0,0]}],"pivot":[0,20,-10],"rotation":[30,0,0]},{"name":"Ear2","cubes":[{"origin":[-2.45,29,-6],"size":[2,3,1],"uv":[0,0]}],"pivot":[0,20,-10],"rotation":[30,0,0]},{"name":"MuleEarL","cubes":[{"origin":[-2,29,-6],"size":[2,7,1],"uv":[0,12]}],"pivot":[0,20,-10],"rotation":[30,0,15]},{"name":"MuleEarR","cubes":[{"origin":[0,29,-6],"size":[2,7,1],"uv":[0,12]}],"pivot":[0,20,-10],"rotation":[30,0,-15]},{"name":"Neck","cubes":[{"origin":[-2.05,15.8,-12],"size":[4,14,8],"uv":[0,12]}],"pivot":[0,20,-10],"rotation":[30,0,0],"locators":["lead"]},{"name":"Bag1","cubes":[{"origin":[-10.5,13,10],"size":[8,8,3],"uv":[0,34]}],"pivot":[-7.5,21,10],"rotation":[0,90,0]},{"name":"Bag2","cubes":[{"origin":[1.5,13,10],"size":[8,8,3],"uv":[0,47]}],"pivot":[4.5,21,10],"rotation":[0,90,0]},{"name":"Saddle","cubes":[{"origin":[-5,21,-1],"size":[10,1,8],"uv":[80,0]}],"pivot":[0,22,2],"rotation":[0,0,0]},{"name":"SaddleB","cubes":[{"origin":[-1.5,22,-1],"size":[3,1,2],"uv":[106,9]}],"pivot":[0,22,2],"rotation":[0,0,0]},{"name":"SaddleC","cubes":[{"origin":[-4,22,5],"size":[8,1,2],"uv":[80,9]}],"pivot":[0,22,2],"rotation":[0,0,0]},{"name":"SaddleL2","cubes":[{"origin":[4.5,13,1],"size":[1,2,2],"uv":[74,0]}],"pivot":[5,21,2],"rotation":[0,0,0]},{"name":"SaddleL","cubes":[{"origin":[4.5,15,1.5],"size":[1,6,1],"uv":[70,0]}],"pivot":[5,21,2],"rotation":[0,0,0]},{"name":"SaddleR2","cubes":[{"origin":[-5.5,13,1],"size":[1,2,2],"uv":[74,4]}],"pivot":[-5,21,2],"rotation":[0,0,0]},{"name":"SaddleR","cubes":[{"origin":[-5.5,15,1.5],"size":[1,6,1],"uv":[80,0]}],"pivot":[-5,21,2],"rotation":[0,0,0]},{"name":"SaddleMouthL","cubes":[{"origin":[1.5,26,-14],"size":[1,2,2],"uv":[74,13]}],"pivot":[0,20,-10],"rotation":[30,0,0]},{"name":"SaddleMouthR","cubes":[{"origin":[-2.5,26,-14],"size":[1,2,2],"uv":[74,13]}],"pivot":[0,20,-10],"rotation":[30,0,0]},{"name":"SaddleMouthLine","cubes":[{"origin":[2.6,23,-16],"size":[0,3,16],"uv":[44,10]}],"pivot":[0,20,-10],"rotation":[0,0,0]},{"name":"SaddleMouthLineR","cubes":[{"origin":[-2.6,23,-16],"size":[0,3,16],"uv":[44,5]}],"pivot":[0,20,-10],"rotation":[0,0,0]},{"name":"Mane","cubes":[{"origin":[-1,15.5,-5],"size":[2,16,4],"uv":[58,0]}],"pivot":[0,20,-10],"rotation":[30,0,0]},{"name":"HeadSaddle","cubes":[{"origin":[-2.5,25.1,-17],"size":[5,5,12],"uv":[80,12],"inflate":0.05}],"pivot":[0,20,-10],"rotation":[30,0,0]}]}]},{"key":"pufferfish","label":"河豚 · 一个文件 3 套模型","file":"entity/pufferfish.geo.json","formatVersion":"1.8.0","models":[{"id":"geometry.pufferfish.small.v1.8","texture":{"w":32,"h":32},"visibleBounds":{},"bones":[{"name":"body","cubes":[{"origin":[-1.5,0,-1.5],"size":[3,2,3],"uv":[0,27]},{"origin":[0.5,2,-1.5],"size":[1,1,1],"uv":[24,6]},{"origin":[-1.5,2,-1.5],"size":[1,1,1],"uv":[28,6]}],"locators":["lead"]},{"name":"tailfin","cubes":[{"origin":[-1.5,1,1.5],"size":[3,0,3],"uv":[-3,0]}],"parent":"body"},{"name":"leftFin","cubes":[{"origin":[1.5,0,-1.5],"size":[1,1,2],"uv":[25,0],"mirror":true}],"parent":"body","pivot":[6.5,5,0.5]},{"name":"rightFin","cubes":[{"origin":[-2.5,0,-1.5],"size":[1,1,2],"uv":[25,0]}],"parent":"body","pivot":[-6.5,5,0.5]}]},{"id":"geometry.pufferfish.mid.v1.8","texture":{"w":32,"h":32},"visibleBounds":{},"bones":[{"name":"body","cubes":[{"origin":[-2.5,1,-2.5],"size":[5,5,5],"uv":[12,22]}]},{"name":"leftFin","cubes":[{"origin":[2.5,4,-1.5],"size":[2,1,2],"uv":[24,3]}],"parent":"body","pivot":[2.5,5,0.5]},{"name":"rightFin","cubes":[{"origin":[-4.5,4,-1.5],"size":[2,1,2],"uv":[24,0]}],"parent":"body","pivot":[-2.5,5,0.5]},{"name":"spines_top_front","cubes":[{"origin":[-2.5,6,-2.5],"size":[5,1,0],"uv":[19,17]}],"parent":"body","pivot":[0,6,-2.5],"bindRotation":[45,0,0]},{"name":"spines_top_back","cubes":[{"origin":[-2.5,6,2.5],"size":[5,1,0],"uv":[11,17]}],"parent":"body","pivot":[0,6,2.5],"bindRotation":[-45,0,0]},{"name":"spines_bottom_front","cubes":[{"origin":[-2.5,0,-2.5],"size":[5,1,0],"uv":[18,20]}],"parent":"body","pivot":[0,1,-2.5],"bindRotation":[-45,0,0]},{"name":"spines_bottom_back","cubes":[{"origin":[-2.5,0,2.5],"size":[5,1,0],"uv":[18,20]}],"parent":"body","pivot":[0,1,2.5],"rotation":[45,0,0],"bindRotation":[45,0,0]},{"name":"spines_left_front","cubes":[{"origin":[2.5,1,-2.5],"size":[1,5,0],"uv":[1,17]}],"parent":"body","pivot":[2.5,0,-2.5],"rotation":[0,45,0],"bindRotation":[0,45,0]},{"name":"spines_left_back","cubes":[{"origin":[2.5,1,2.5],"size":[1,5,0],"uv":[1,17]}],"parent":"body","pivot":[2.5,0,2.5],"rotation":[0,-45,0],"bindRotation":[0,-45,0]},{"name":"spines_right_front","cubes":[{"origin":[-3.5,1,-2.5],"size":[1,5,0],"uv":[5,17]}],"parent":"body","pivot":[-2.5,0,-2.5],"rotation":[0,-45,0],"bindRotation":[0,-45,0]},{"name":"spines_right_back","cubes":[{"origin":[-3.5,1,2.5],"size":[1,5,0],"uv":[9,17]}],"parent":"body","pivot":[-2.5,0,2.5],"rotation":[0,45,0],"bindRotation":[0,45,0]}]},{"id":"geometry.pufferfish.large.v1.8","texture":{"w":32,"h":32},"visibleBounds":{},"bones":[{"name":"body","cubes":[{"origin":[-4,0,-4],"size":[8,8,8],"uv":[0,0]}]},{"name":"leftFin","cubes":[{"origin":[4,6,-2.9904],"size":[2,1,2],"uv":[24,3]}],"parent":"body","pivot":[4,7,1]},{"name":"rightFin","cubes":[{"origin":[-5.9968,6,-2.992],"size":[2,1,2],"uv":[24,0]}],"parent":"body","pivot":[-4,7,1]},{"name":"spines_top_front","cubes":[{"origin":[-4,8,-4],"size":[8,1,1],"uv":[14,16]}],"parent":"body","pivot":[-4,8,-4],"bindRotation":[45,0,0]},{"name":"spines_top_mid","cubes":[{"origin":[-4,8,0],"size":[8,1,1],"uv":[14,16]}],"parent":"body","pivot":[0,8,0]},{"name":"spines_top_back","cubes":[{"origin":[-4,8,4],"size":[8,1,1],"uv":[14,16]}],"parent":"body","pivot":[0,8,4],"bindRotation":[-45,0,0]},{"name":"spines_bottom_front","cubes":[{"origin":[-4,-1,-4],"size":[8,1,1],"uv":[14,19]}],"parent":"body","pivot":[0,0,-4],"bindRotation":[-45,0,0]},{"name":"spines_bottom_mid","cubes":[{"origin":[-4,-1,0],"size":[8,1,1],"uv":[14,19]}],"parent":"body","pivot":[0,-1,0]},{"name":"spines_bottom_back","cubes":[{"origin":[-4,-1,4],"size":[8,1,1],"uv":[14,19]}],"parent":"body","pivot":[0,0,4],"bindRotation":[45,0,0]},{"name":"spines_left_front","cubes":[{"origin":[4,0,-4],"size":[1,8,1],"uv":[0,16]}],"parent":"body","pivot":[4,0,-4],"bindRotation":[0,45,0]},{"name":"spines_left_mid","cubes":[{"origin":[4,0,0],"size":[1,8,1],"uv":[4,16],"mirror":true}],"parent":"body","pivot":[4,0,0]},{"name":"spines_left_back","cubes":[{"origin":[4,0,4],"size":[1,8,1],"uv":[8,16],"mirror":true}],"parent":"body","pivot":[4,0,4],"bindRotation":[0,-45,0]},{"name":"spines_right_front","cubes":[{"origin":[-5,0,-4],"size":[1,8,1],"uv":[4,16]}],"parent":"body","pivot":[-4,0,-4],"bindRotation":[0,-45,0]},{"name":"spines_right_mid","cubes":[{"origin":[-5,0,0],"size":[1,8,1],"uv":[8,16]}],"parent":"body","pivot":[-4,0,0]},{"name":"spines_right_back","cubes":[{"origin":[-5,0,4],"size":[1,8,1],"uv":[8,16]}],"parent":"body","pivot":[-4,0,4],"bindRotation":[0,45,0]}]}]},{"key":"dragon","label":"末影龙 · 256×256 贴图","file":"entity/ender_dragon.geo.json","formatVersion":"1.12.0","models":[{"id":"geometry.dragon","texture":{"w":256,"h":256},"visibleBounds":{"w":14,"h":13,"offset":[0,2,0]},"bones":[{"name":"root","cubes":[],"pivot":[0,24,0]},{"name":"head","cubes":[{"origin":[-6,20,-24],"size":[12,5,16],"uv":[176,44]},{"origin":[-8,16,-10],"size":[16,16,16],"uv":[112,30]},{"origin":[-5,32,-4],"size":[2,4,6],"uv":[0,0],"mirror":true},{"origin":[-5,25,-22],"size":[2,2,4],"uv":[112,0],"mirror":true},{"origin":[3,32,-4],"size":[2,4,6],"uv":[0,0]},{"origin":[3,25,-22],"size":[2,2,4],"uv":[112,0]}],"pivot":[0,24,0]},{"name":"jaw","cubes":[{"origin":[-6,16,-24],"size":[12,4,16],"uv":[176,65]}],"parent":"head","pivot":[0,20,-8]},{"name":"neck","cubes":[{"origin":[-5,19,-5],"size":[10,10,10],"uv":[192,104]},{"origin":[-1,29,-3],"size":[2,4,6],"uv":[48,0]}],"pivot":[0,24,0]},{"name":"body","cubes":[{"origin":[-12,-4,-8],"size":[24,24,64],"uv":[0,0]},{"origin":[-1,20,-2],"size":[2,6,12],"uv":[220,53]},{"origin":[-1,20,18],"size":[2,6,12],"uv":[220,53]},{"origin":[-1,20,38],"size":[2,6,12],"uv":[220,53]}],"pivot":[0,20,8]},{"name":"wing","cubes":[{"origin":[-68,15,-2],"size":[56,8,8],"uv":[112,88]},{"origin":[-68,19,4],"size":[56,0,56],"uv":[-56,88]}],"pivot":[-12,19,2]},{"name":"wingtip","cubes":[{"origin":[-112,22,-2],"size":[56,4,4],"uv":[112,136]},{"origin":[-112,24,2],"size":[56,0,56],"uv":[-56,144]}],"pivot":[-56,24,0]},{"name":"wing1","cubes":[{"origin":[-44,15,-2],"size":[56,8,8],"uv":[112,88]},{"origin":[-44,19,4],"size":[56,0,56],"uv":[-56,88]}],"pivot":[12,19,2]},{"name":"wingtip1","cubes":[{"origin":[-112,22,-2],"size":[56,4,4],"uv":[112,136]},{"origin":[-112,24,2],"size":[56,0,56],"uv":[-56,144]}],"pivot":[-56,24,0]},{"name":"rearleg","cubes":[{"origin":[-24,-20,34],"size":[16,32,16],"uv":[0,0]}],"pivot":[-16,8,42]},{"name":"rearleg1","cubes":[{"origin":[8,-20,34],"size":[16,32,16],"uv":[0,0]}],"pivot":[16,8,42]},{"name":"frontleg","cubes":[{"origin":[-16,-16,-2],"size":[8,24,8],"uv":[112,104]}],"pivot":[-12,4,2]},{"name":"frontleg1","cubes":[{"origin":[8,-16,-2],"size":[8,24,8],"uv":[112,104]}],"pivot":[12,4,2]},{"name":"rearlegtip","cubes":[{"origin":[-6,-38,-4],"size":[12,32,12],"uv":[196,0]}],"pivot":[0,-8,-4]},{"name":"rearlegtip1","cubes":[{"origin":[-6,-38,-4],"size":[12,32,12],"uv":[196,0]}],"pivot":[0,-8,-4]},{"name":"frontlegtip","cubes":[{"origin":[-3,-19,-4],"size":[6,24,6],"uv":[226,138]}],"pivot":[0,4,-1]},{"name":"frontlegtip1","cubes":[{"origin":[-3,-19,-4],"size":[6,24,6],"uv":[226,138]}],"pivot":[0,4,-1]},{"name":"rearfoot","cubes":[{"origin":[-9,-13,-16],"size":[18,6,24],"uv":[112,0]}],"pivot":[0,-7,4]},{"name":"rearfoot1","cubes":[{"origin":[-9,-13,-16],"size":[18,6,24],"uv":[112,0]}],"pivot":[0,-7,4]},{"name":"frontfoot","cubes":[{"origin":[-4,-3,-12],"size":[8,4,16],"uv":[144,104]}],"pivot":[0,1,0]},{"name":"frontfoot1","cubes":[{"origin":[-4,-3,-12],"size":[8,4,16],"uv":[144,104]}],"pivot":[0,1,0]}]}]},{"key":"happy_ghast","label":"快乐恶魂 · 逐面 UV","file":"entity/happy_ghast.geo.json","formatVersion":"1.21.0","models":[{"id":"geometry.happy_ghast","texture":{"w":64,"h":64},"visibleBounds":{"w":5,"h":7,"offset":[0,1.5,0]},"bones":[{"name":"body","cubes":[{"origin":[-32,0,-32],"size":[64,64,64],"uvFace":{"north":{"uv":[16,16],"uv_size":[16,16]},"east":{"uv":[0,16],"uv_size":[16,16]},"south":{"uv":[48,16],"uv_size":[16,16]},"west":{"uv":[32,16],"uv_size":[16,16]},"up":{"uv":[16,0],"uv_size":[16,16]},"down":{"uv":[32,16],"uv_size":[16,-16]}}},{"origin":[-30.5,1.5,-30.5],"size":[61,61,61],"uvFace":{"north":{"uv":[16,48],"uv_size":[16,16]},"east":{"uv":[0,48],"uv_size":[16,16]},"south":{"uv":[48,48],"uv_size":[16,16]},"west":{"uv":[32,48],"uv_size":[16,16]},"up":{"uv":[16,32],"uv_size":[16,16]},"down":{"uv":[32,48],"uv_size":[16,-16]}},"inflate":-0.5}],"pivot":[0,0,0],"locators":["lead","lead_hold","multi_lead_hold_1","multi_lead_hold_2","multi_lead_hold_3","multi_lead_hold_4"]},{"name":"tentacles_0","cubes":[{"origin":[-19.2,-16,-24],"size":[8,20,8],"uvFace":{"north":{"uv":[2,2],"uv_size":[2,5]},"east":{"uv":[0,2],"uv_size":[2,5]},"south":{"uv":[6,2],"uv_size":[2,5]},"west":{"uv":[4,2],"uv_size":[2,5]},"up":{"uv":[2,0],"uv_size":[2,2]},"down":{"uv":[4,2],"uv_size":[2,-2]}}}],"parent":"body","pivot":[-15.2,4,-20]},{"name":"tentacles_1","cubes":[{"origin":[1.2,-24,-24],"size":[8,28,8],"uvFace":{"north":{"uv":[2,2],"uv_size":[2,7]},"east":{"uv":[0,2],"uv_size":[2,7]},"south":{"uv":[6,2],"uv_size":[2,7]},"west":{"uv":[4,2],"uv_size":[2,7]},"up":{"uv":[2,0],"uv_size":[2,2]},"down":{"uv":[4,2],"uv_size":[2,-2]}}}],"parent":"body","pivot":[5.2,4,-20]},{"name":"tentacles_2","cubes":[{"origin":[21.2,-12,-24],"size":[8,16,8],"uvFace":{"north":{"uv":[2,2],"uv_size":[2,4]},"east":{"uv":[0,2],"uv_size":[2,4]},"south":{"uv":[6,2],"uv_size":[2,4]},"west":{"uv":[4,2],"uv_size":[2,4]},"up":{"uv":[2,0],"uv_size":[2,2]},"down":{"uv":[4,2],"uv_size":[2,-2]}}}],"parent":"body","pivot":[25.2,4,-20]},{"name":"tentacles_3","cubes":[{"origin":[-29.2,-16,-4],"size":[8,20,8],"uvFace":{"north":{"uv":[2,2],"uv_size":[2,5]},"east":{"uv":[0,2],"uv_size":[2,5]},"south":{"uv":[6,2],"uv_size":[2,5]},"west":{"uv":[4,2],"uv_size":[2,5]},"up":{"uv":[2,0],"uv_size":[2,2]},"down":{"uv":[4,2],"uv_size":[2,-2]}}}],"parent":"body","pivot":[-25.2,4,0]},{"name":"tentacles_4","cubes":[{"origin":[-9.2,-16,-4],"size":[8,20,8],"uvFace":{"north":{"uv":[2,2],"uv_size":[2,5]},"east":{"uv":[0,2],"uv_size":[2,5]},"south":{"uv":[6,2],"uv_size":[2,5]},"west":{"uv":[4,2],"uv_size":[2,5]},"up":{"uv":[2,0],"uv_size":[2,2]},"down":{"uv":[4,2],"uv_size":[2,-2]}}}],"parent":"body","pivot":[-5.2,4,0]},{"name":"tentacles_5","cubes":[{"origin":[11.2,-24,-4],"size":[8,28,8],"uvFace":{"north":{"uv":[2,2],"uv_size":[2,7]},"east":{"uv":[0,2],"uv_size":[2,7]},"south":{"uv":[6,2],"uv_size":[2,7]},"west":{"uv":[4,2],"uv_size":[2,7]},"up":{"uv":[2,0],"uv_size":[2,2]},"down":{"uv":[4,2],"uv_size":[2,-2]}}}],"parent":"body","pivot":[15.2,4,0]},{"name":"tentacles_6","cubes":[{"origin":[-19.2,-28,16],"size":[8,32,8],"uvFace":{"north":{"uv":[2,2],"uv_size":[2,8]},"east":{"uv":[0,2],"uv_size":[2,8]},"south":{"uv":[6,2],"uv_size":[2,8]},"west":{"uv":[4,2],"uv_size":[2,8]},"up":{"uv":[2,0],"uv_size":[2,2]},"down":{"uv":[4,2],"uv_size":[2,-2]}}}],"parent":"body","pivot":[-15.2,4,20]},{"name":"tentacles_7","cubes":[{"origin":[1.2,-28,16],"size":[8,32,8],"uvFace":{"north":{"uv":[2,2],"uv_size":[2,8]},"east":{"uv":[0,2],"uv_size":[2,8]},"south":{"uv":[6,2],"uv_size":[2,8]},"west":{"uv":[4,2],"uv_size":[2,8]},"up":{"uv":[2,0],"uv_size":[2,2]},"down":{"uv":[4,2],"uv_size":[2,-2]}}}],"parent":"body","pivot":[5.2,4,20]},{"name":"tentacles_8","cubes":[{"origin":[21.2,-16,16],"size":[8,20,8],"uvFace":{"north":{"uv":[2,2],"uv_size":[2,5]},"east":{"uv":[0,2],"uv_size":[2,5]},"south":{"uv":[6,2],"uv_size":[2,5]},"west":{"uv":[4,2],"uv_size":[2,5]},"up":{"uv":[2,0],"uv_size":[2,2]},"down":{"uv":[4,2],"uv_size":[2,-2]}}}],"parent":"body","pivot":[25.2,4,20]}]},{"id":"geometry.happy_ghast_ropes","texture":{"w":64,"h":64},"visibleBounds":{"w":6,"h":6,"offset":[0,2,0]},"bones":[{"name":"body","cubes":[{"origin":[-32.6,-0.6,-32.6],"size":[65.2,65.2,65.2],"uvFace":{"north":{"uv":[16,16],"uv_size":[16,16]},"east":{"uv":[0,16],"uv_size":[16,16]},"south":{"uv":[48,16],"uv_size":[16,16]},"west":{"uv":[32,16],"uv_size":[16,16]},"up":{"uv":[16,0],"uv_size":[16,16]},"down":{"uv":[32,16],"uv_size":[16,-16]}},"inflate":0.2}],"pivot":[0,0,0]}]}]},{"key":"camel","label":"骆驼 · 现代四足 + locator","file":"entity/camel.geo.json","formatVersion":"1.21.0","models":[{"id":"geometry.camel","texture":{"w":128,"h":128},"visibleBounds":{"w":4,"h":5,"offset":[0,1.5,0]},"bones":[{"name":"root","cubes":[],"pivot":[0,0,0],"locators":["root_standing","root_sitting"]},{"name":"body","cubes":[{"origin":[-7.5,20,-14],"size":[15,12,27],"uv":[0,25]}],"parent":"root","pivot":[0.5,20,9.5],"locators":["driver_seat","back_seat","multi_lead_1","multi_lead_2","multi_lead_3","multi_lead_4","lead_hold"]},{"name":"saddle","cubes":[{"origin":[-4.5,32,-6],"size":[9,5,11],"uv":[74,64],"inflate":0.1},{"origin":[-3.5,37,-6],"size":[7,3,11],"uv":[92,114],"inflate":0.1},{"origin":[-7.5,20,-14],"size":[15,12,27],"uv":[0,89],"inflate":0.1}],"parent":"body","pivot":[0.5,20,9.5]},{"name":"tail","cubes":[{"origin":[-1.5,15,13],"size":[3,14,0],"uv":[122,0],"pivot":[0,29,13],"rotation":[0,180,0]}],"parent":"body","pivot":[0,29,13]},{"name":"head","cubes":[{"origin":[-3.5,22,-25],"size":[7,8,19],"uv":[60,24]},{"origin":[-3.5,30,-25],"size":[7,14,7],"uv":[21,0]},{"origin":[-2.5,39,-31],"size":[5,5,6],"uv":[50,0]}],"parent":"body","pivot":[0.5,25,-10],"locators":["lead"]},{"name":"bridle","cubes":[{"origin":[-3.5,22,-25],"size":[7,8,19],"uv":[60,87],"inflate":0.1},{"origin":[-3.5,30,-25],"size":[7,14,7],"uv":[21,64],"inflate":0.1},{"origin":[-2.5,39,-31.1],"size":[5,5,6],"uv":[50,64],"inflate":0.1},{"origin":[2.5,40,-28],"size":[1,2,2],"uv":[74,70]},{"origin":[-3.5,40,-28],"size":[1,2,2],"uv":[74,70],"mirror":true}],"parent":"head","pivot":[0.5,25,-10]},{"name":"left_ear","cubes":[{"origin":[3,42.5,-20.5],"size":[3,1,2],"uv":[45,0]}],"parent":"head","pivot":[3,43,-19.5]},{"name":"right_ear","cubes":[{"origin":[-6,42.5,-20.5],"size":[3,1,2],"uv":[67,0]}],"parent":"head","pivot":[-3,43,-19.5]},{"name":"reins","cubes":[{"origin":[3.7,34,-27],"size":[0,7,15],"uv":[98,42]},{"origin":[-3.7,34,-12],"size":[7.4,7,0],"uv":[84,57]},{"origin":[-3.7,34,-27],"size":[0,7,15],"uv":[98,42]}],"parent":"head","pivot":[3.7,41,-27]},{"name":"hump","cubes":[{"origin":[-4.5,32,-6],"size":[9,5,11],"uv":[74,0]}],"parent":"body","pivot":[0.5,32,0]},{"name":"right_front_leg","cubes":[{"origin":[-7.4,0,-13],"size":[5,21,5],"uv":[0,26]}],"parent":"root","pivot":[-4.9,23,-10.5]},{"name":"left_front_leg","cubes":[{"origin":[2.4,0,-13],"size":[5,21,5],"uv":[0,0]}],"parent":"root","pivot":[4.9,23,-10.5]},{"name":"left_hind_leg","cubes":[{"origin":[2.4,0,7],"size":[5,21,5],"uv":[58,16]}],"parent":"root","pivot":[4.9,23,9.5]},{"name":"right_hind_leg","cubes":[{"origin":[-7.4,0,7],"size":[5,21,5],"uv":[94,16]}],"parent":"root","pivot":[-4.9,23,9.5]}]}]},{"key":"crossbow","label":"弩 · texture_meshes（没有立方体）","file":"entity/crossbow.geo.json","formatVersion":"1.16.0","models":[{"id":"geometry.crossbow_pulling_0","texture":{"w":16,"h":16},"visibleBounds":{},"bones":[{"name":"rightitem","cubes":[],"binding":"q.item_slot_to_bone_name(c.item_slot)","textureMeshes":1}]},{"id":"geometry.crossbow_pulling_1","texture":{"w":16,"h":16},"visibleBounds":{},"bones":[{"name":"rightitem","cubes":[],"binding":"q.item_slot_to_bone_name(c.item_slot)","textureMeshes":1}]},{"id":"geometry.crossbow_pulling_2","texture":{"w":16,"h":16},"visibleBounds":{},"bones":[{"name":"rightitem","cubes":[],"binding":"q.item_slot_to_bone_name(c.item_slot)","textureMeshes":1}]},{"id":"geometry.crossbow_standby","texture":{"w":16,"h":16},"visibleBounds":{},"bones":[{"name":"rightitem","cubes":[],"binding":"q.item_slot_to_bone_name(c.item_slot)","textureMeshes":1}]},{"id":"geometry.crossbow_arrow","texture":{"w":16,"h":16},"visibleBounds":{},"bones":[{"name":"rightitem","cubes":[],"binding":"q.item_slot_to_bone_name(c.item_slot)","textureMeshes":1}]},{"id":"geometry.crossbow_rocket","texture":{"w":16,"h":16},"visibleBounds":{},"bones":[{"name":"rightitem","cubes":[],"binding":"q.item_slot_to_bone_name(c.item_slot)","textureMeshes":1}]}]},{"key":"blaze","label":"烈焰人 · 1.8 老格式：无 parent","file":"entity/blaze.geo.json","formatVersion":"1.8.0","models":[{"id":"geometry.blaze","texture":{"w":64,"h":32},"visibleBounds":{},"bones":[{"name":"upperBodyParts0","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"upperBodyParts1","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"upperBodyParts2","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"upperBodyParts3","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"upperBodyParts4","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"upperBodyParts5","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"upperBodyParts6","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"upperBodyParts7","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"upperBodyParts8","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"upperBodyParts9","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"upperBodyParts10","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"upperBodyParts11","cubes":[{"origin":[0,16,0],"size":[2,8,2],"uv":[0,16]}],"pivot":[0,24,0]},{"name":"head","cubes":[{"origin":[-4,20,-4],"size":[8,8,8],"uv":[0,0]}],"pivot":[0,24,0]}]}]},{"key":"fox","label":"狐狸 · 1.21 现代层级","file":"entity/fox.geo.json","formatVersion":"1.21.0","models":[{"id":"geometry.fox","texture":{"w":64,"h":32},"visibleBounds":{"w":3,"h":2.5,"offset":[0,0.75,0]},"bones":[{"name":"world","cubes":[],"pivot":[0,0,0]},{"name":"root","cubes":[],"parent":"world","pivot":[0,0,0]},{"name":"body","cubes":[{"origin":[-3,0,-3],"size":[6,11,6],"uv":[30,15]}],"parent":"root","pivot":[0,8,0],"locators":["lead_hold"]},{"name":"head","cubes":[{"origin":[-4,4,-9],"size":[8,6,6],"uv":[0,0]},{"origin":[-4,10,-8],"size":[2,2,1],"uv":[0,0]},{"origin":[2,10,-8],"size":[2,2,1],"uv":[22,0]},{"origin":[-2,4,-12],"size":[4,2,3],"uv":[0,24]}],"parent":"body","pivot":[0,8,-3],"locators":["lead"]},{"name":"head_sleeping","cubes":[{"origin":[-4,4,-9],"size":[8,6,6],"uv":[0,12]},{"origin":[-4,10,-8],"size":[2,2,1],"uv":[0,0]},{"origin":[2,10,-8],"size":[2,2,1],"uv":[22,0]},{"origin":[-2,4,-12],"size":[4,2,3],"uv":[0,24]}],"parent":"head","pivot":[0,8,-3]},{"name":"held_item","cubes":[],"parent":"head","pivot":[-2,3.3,-13]},{"name":"leg0","cubes":[{"origin":[-3.005,0,5],"size":[2,6,2],"uv":[14,24]}],"parent":"body","pivot":[-3,6,6]},{"name":"leg1","cubes":[{"origin":[1.005,0,5],"size":[2,6,2],"uv":[22,24]}],"parent":"body","pivot":[1,6,6]},{"name":"leg2","cubes":[{"origin":[-3.005,0,-2],"size":[2,6,2],"uv":[14,24]}],"parent":"body","pivot":[-3,6,-1]},{"name":"leg3","cubes":[{"origin":[1.005,0,-2],"size":[2,6,2],"uv":[22,24]}],"parent":"body","pivot":[1,6,-1]},{"name":"tail","cubes":[{"origin":[-2,-2,4.75],"size":[4,9,5],"uv":[28,0]}],"parent":"body","pivot":[0,8,7]}]}]},{"key":"creaking","label":"嘎枝 · 小模型对照","file":"entity/creaking.geo.json","formatVersion":"1.12.0","models":[{"id":"geometry.creaking","texture":{"w":64,"h":64},"visibleBounds":{"w":3,"h":4.5,"offset":[0,1.75,0]},"bones":[{"name":"root","cubes":[],"pivot":[0,0,0]},{"name":"upperBody","cubes":[],"parent":"root","pivot":[-1,19,0]},{"name":"head","cubes":[{"origin":[-7,30,-3],"size":[6,10,6],"uv":[0,0]},{"origin":[-7,40,-3],"size":[6,3,6],"uv":[28,31]},{"origin":[-1,29,0],"size":[9,14,0],"uv":[12,40]},{"origin":[-16,30,0],"size":[9,14,0],"uv":[34,12]}],"parent":"upperBody","pivot":[-4,30,0]},{"name":"body","cubes":[{"origin":[-1,16,-2],"size":[6,13,5],"uv":[0,16]},{"origin":[-7,23,-2],"size":[6,7,5],"uv":[24,0]}],"parent":"upperBody","pivot":[-1,26,1]},{"name":"rightArm","cubes":[{"origin":[-10,9,0],"size":[3,21,3],"uv":[22,13]},{"origin":[-10,5,0],"size":[3,4,3],"uv":[46,0]}],"parent":"upperBody","pivot":[-8,28.5,1.5]},{"name":"leftArm","cubes":[{"origin":[5,13,-1],"size":[3,16,3],"uv":[30,40]},{"origin":[5,29,-1],"size":[3,4,3],"uv":[52,12]},{"origin":[5,9,-1],"size":[3,4,3],"uv":[52,19]}],"parent":"upperBody","pivot":[5,28,0.5]},{"name":"leftLeg","cubes":[{"origin":[0,0,-1],"size":[3,16,3],"uv":[42,40]},{"origin":[0,0.3,-4],"size":[5,0,9],"uv":[45,55]}],"parent":"root","pivot":[1.5,16,0.5]},{"name":"rightLeg","cubes":[{"origin":[-4,0,-1],"size":[3,19,3],"uv":[0,34]},{"origin":[-6,0.3,-4],"size":[5,0,9],"uv":[45,46]},{"origin":[-4,19,-1],"size":[3,3,3],"uv":[12,34]}],"parent":"root","pivot":[-1,17.5,0.5]}]}]}];
+
+/* ============ 常量 / 工具 ============ */
+const LS_THEME = 'bedrock-geo-lab.theme';
+const BUILD = '11-30 14:28';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtNum = v => (v === null || v === undefined || v === '' ? '—' : (Math.round(v * 1000) / 1000));
+const fmtVec = v => (Array.isArray(v) ? v.map(fmtNum).join(', ') : '—');
+
+function ic(name) {
+  const p = {
+    chevron: '<path d="M9 6l6 6-6 6"/>',
+    dot: '<circle cx="12" cy="12" r="3"/>',
+    warn: '<path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><path d="M12 17h.01"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    check: '<path d="M4 12l5 5L20 6"/>'
+  }[name] || '';
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+}
+
+/* 宽松解析：去掉 // 注释与尾逗号，尽量把脏 JSON 读进来 */
+function looseJSON(text) {
+  const noBlock = text.replace(/\/\*[\s\S]*?\*\//g, '');
+  const noLine = noBlock.replace(/^\s*\/\/.*$/gm, '').replace(/([^:"\\])\/\/.*$/gm, '$1');
+  return noJsonTrailing(noLine);
+}
+function noJsonTrailing(t) { return t.replace(/,\s*([}\]])/g, '$1'); }
+
+/* ============ 归一化：三种外壳 → { models: [...] } ============ */
+function normalizeDoc(raw) {
+  const g = raw['minecraft:geometry'];
+  let list = [];
+  if (Array.isArray(g)) list = g.map(m => ({ m, key: null }));
+  else if (g && typeof g === 'object' && !g.bones) list = Object.keys(g).map(k => ({ m: g[k], key: k }));
+  else if (g) list = [{ m: g, key: null }];
+  else list = Object.keys(raw).filter(k => /^geometry\./.test(k)).map(k => ({ m: raw[k], key: k }));
+
+  const models = list.filter(x => x.m && Array.isArray(x.m.bones)).map(({ m, key }) => {
+    const d = m.description || {};
+    const tw = numOr(d.texture_width, m.texturewidth);
+    const th = numOr(d.texture_height, m.textureheight);
+    const bones = m.bones.map(b => {
+      const o = { name: String(b.name ?? '?'), cubes: [] };
+      if (b.parent) o.parent = String(b.parent);
+      if (isVec(b.pivot)) o.pivot = b.pivot.map(Number);
+      if (isVec(b.rotation)) o.rotation = b.rotation.map(Number);
+      if (isVec(b.bind_pose_rotation)) o.bindRotation = b.bind_pose_rotation.map(Number);
+      if (b.mirror) o.mirror = true;
+      if (typeof b.inflate === 'number') o.inflate = b.inflate;
+      if (b.neverRender) o.neverRender = true;
+      if (b.reset) o.reset = true;
+      if (b.binding) o.binding = b.binding;
+      if (b.locators && typeof b.locators === 'object')
+        o.locators = Object.keys(b.locators).map(k => {
+          const v = b.locators[k];
+          return isVec(v) ? { name: String(k), offset: v.map(Number) } : { name: String(k) };
+        });
+      if (Array.isArray(b.texture_meshes)) o.textureMeshes = b.texture_meshes.length;
+      o.cubes = (Array.isArray(b.cubes) ? b.cubes : []).map(c => {
+        const co = { origin: isVec(c.origin) ? c.origin.map(Number) : [0, 0, 0], size: isVec(c.size) ? c.size.map(Number) : [0, 0, 0] };
+        if (Array.isArray(c.uv)) co.uv = c.uv.map(Number);
+        else if (c.uv && typeof c.uv === 'object') co.uvFace = c.uv;
+        if (isVec(c.pivot)) co.pivot = c.pivot.map(Number);
+        if (isVec(c.rotation)) co.rotation = c.rotation.map(Number);
+        if (typeof c.inflate === 'number') co.inflate = c.inflate;
+        if (c.mirror) co.mirror = true;
+        return co;
+      });
+      return o;
+    });
+    return {
+      id: String(d.identifier || key || 'geometry.unknown'),
+      formatVersion: String(raw.format_version || '?'),
+      texture: { w: numOr(tw, 0) || 0, h: numOr(th, 0) || 0 },
+      visibleBounds: {
+        w: numOr(d.visible_bounds_width, null), h: numOr(d.visible_bounds_height, null),
+        offset: isVec(d.visible_bounds_offset) ? d.visible_bounds_offset.map(Number) : null
+      },
+      bones
+    };
+  });
+  return { formatVersion: String(raw.format_version || '?'), models };
+}
+const isVec = v => Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'number' && isFinite(x));
+// locator 可能是字符串（samples.json 预解析）或 {name, offset}（导入时解析）
+const locsOf = b => (b && b.locators ? b.locators : []).map(l => (l && typeof l === 'object') ? l : { name: String(l) });
+const numOr = (a, b) => (typeof a === 'number' && isFinite(a) ? a : (typeof b === 'number' && isFinite(b) ? b : null));
+
+/* ============ 状态 ============ */
+const state = {
+  doc: null,        // { name, file, formatVersion, models[] }
+  mi: 0,            // 当前模型下标
+  bone: null,       // 当前骨骼名
+  expanded: new Set(),
+  collapsed: new Set(),
+  uvAll: false,
+  analysis: null
+};
+
+/* ============ 分析：树 + 检查 ============ */
+function analyze(model) {
+  const bones = model.bones;
+  const names = new Map();
+  const issues = [];
+  const add = (lv, group, text, bone) => issues.push({ lv, group, text, bone });
+
+  bones.forEach((b, i) => {
+    if (!names.has(b.name)) names.set(b.name, []);
+    names.get(b.name).push(i);
+  });
+
+  // 重名
+  for (const [n, arr] of names) if (arr.length > 1) add('error', '重名骨骼', `<b>${esc(n)}</b> 出现 ${arr.length} 次（只有第一个会生效）`, n);
+
+  // 断 parent
+  const missing = new Set();
+  for (const b of bones) if (b.parent && !names.has(b.parent)) { missing.add(b.parent); add('error', 'parent 指向不存在的骨骼', `<b>${esc(b.name)}</b> 的 parent = <b>${esc(b.parent)}</b>，文件里没有这根骨骼`, b.name); }
+
+  // 环
+  const cyc = new Set();
+  for (const b of bones) {
+    const seen = new Set([b.name]);
+    let cur = b, guard = 0;
+    while (cur && cur.parent && guard++ < 128) {
+      if (seen.has(cur.parent)) { if (!cyc.has(cur.parent)) { cyc.add(cur.parent); add('error', '层级成环', `<b>${esc(cur.parent)}</b> 的祖先链回到自己（从 <b>${esc(b.name)}</b> 往上走）+`, cur.parent); } break; }
+      seen.add(cur.parent);
+      const nx = names.get(cur.parent);
+      cur = nx ? bones[nx[0]] : null;
+    }
+  }
+
+  // 树结构
+  const children = new Map();
+  for (const b of bones) children.set(b.name, []);
+  const roots = [];
+  for (const b of bones) {
+    if (b.parent && names.has(b.parent) && !cyc.has(b.name)) {
+      const arr = children.get(b.parent);
+      if (arr) arr.push(b);
+      else roots.push(b);
+    } else roots.push(b);
+  }
+
+  // 空骨骼 / 无 pivot / 立方体异常
+  for (const b of bones) {
+    const ch = children.get(b.name) || [];
+    if (!b.cubes.length && !ch.length) add('info', '空骨骼', `<b>${esc(b.name)}</b> 既没有立方体也没有子骨骼（可能是残留）`, b.name);
+    if (!b.pivot) add('info', '缺少 pivot', `<b>${esc(b.name)}</b> 没写 pivot，pivot 默认 [0,0,0]`, b.name);
+    b.cubes.forEach((c, ci) => {
+      if (c.size.some(v => v <= 0)) add('warn', '立方体尺寸异常', `<b>${esc(b.name)}</b> 第 ${ci + 1} 个 cube 的 size = [${fmtVec(c.size)}]`, b.name);
+      if (c.uv && model.texture.w > 0) {
+        const span = boxUVSpan(c.size);
+        if (c.uv[0] + span.w > model.texture.w + 0.001 || c.uv[1] + span.h > model.texture.h + 0.001)
+          add('warn', 'UV 超出贴图', `<b>${esc(b.name)}</b> cube#${ci + 1} uv=[${c.uv[0]},${c.uv[1]}] 需要 ${span.w}×${span.h}，贴图 ${model.texture.w}×${model.texture.h}`, b.name);
+      }
+      if (c.uvFace && model.texture.w > 0) {
+        for (const [face, f] of Object.entries(c.uvFace)) {
+          const uv = f && f.uv, sz = f && f.uv_size;
+          if (!Array.isArray(uv) || !Array.isArray(sz)) continue;
+          if (uv[0] + Math.abs(sz[0]) > model.texture.w + 0.001 || uv[1] + Math.abs(sz[1]) > model.texture.h + 0.001)
+            add('warn', 'UV 超出贴图', `<b>${esc(b.name)}</b> cube#${ci + 1} 的 ${face} 面 uv 超出贴图`, b.name);
+        }
+      }
+    });
+  }
+
+  // 1.8 老格式常见：整份文件没有 parent，骨骼是平铺的
+  const withParent = bones.filter(b => b.parent).length;
+  if (bones.length > 1 && withParent === 0)
+    add('info', '没有 parent 字段（1.8 格式）', `这份文件里 ${bones.length} 根骨骼全是根，层级只能靠名字看出来；新格式（1.12+）才会写 parent`, null);
+  else if (bones.length > 3 && withParent < bones.length / 3)
+    add('info', 'parent 较少', `只有 ${withParent}/${bones.length} 根骨骼写了 parent，其余都是根`, null);
+
+  if (!model.texture.w || !model.texture.h) add('warn', '缺少贴图尺寸', `模型没有 texture_width / texture_height，UV 无法校验`, null);
+  if (!bones.length) add('error', '没有骨骼', `这个模型没有 bones`, null);
+
+  // 统计
+  const cubeCount = bones.reduce((n, b) => n + b.cubes.length, 0);
+  return { bones, names, children, roots, issues, cubeCount, missing, cyc };
+}
+
+function boxUVSpan(size) {
+  const [w, h, d] = size.map(v => Math.abs(v) || 0);
+  return { w: (w + d) * 2, h: d + h };
+}
+
+/* ============ 渲染：树 ============ */
+function renderTree() {
+  const host = $('#tree');
+  const model = curModel();
+  if (!model) { host.innerHTML = ''; $('#treeCount').textContent = ''; return; }
+  const A = state.analysis;
+  const html = [];
+
+  const walk = (b, depth) => {
+    const kids = A.children.get(b.name) || [];
+    const key = b.name + '#' + depth;
+    const collapsed = state.collapsed.has(key);
+    const hasKids = kids.length > 0;
+    const isSel = state.bone === b.name;
+    const badParent = b.parent && !A.names.has(b.parent);
+    const isCyc = A.cyc.has(b.name);
+    const dup = (A.names.get(b.name) || []).length > 1;
+    const tags = [];
+    if (b.cubes.length) tags.push(`<span class="tag">${b.cubes.length} cube${b.cubes.length > 1 ? 's' : ''}</span>`);
+    if (badParent) tags.push(`<span class="tag err">parent 缺失</span>`);
+    if (isCyc) tags.push(`<span class="tag err">成环</span>`);
+    if (dup) tags.push(`<span class="tag warn">重名</span>`);
+    if (b.neverRender) tags.push(`<span class="tag">neverRender</span>`);
+    const locNames = locsOf(b).map(l => l.name);
+    const locsHtml = locNames.length
+      ? `<div class="node-locs" title="${esc(locNames.join('、'))}"><b>loc</b><span>${esc(locNames.join(' · '))}</span></div>`
+      : '';
+    html.push(`
+      <div class="node${isSel ? ' sel' : ''}" role="treeitem" data-bone="${esc(b.name)}" aria-selected="${isSel}"
+           style="padding-left:${10 + depth * 14}px">
+        <button class="caret${hasKids ? '' : ' empty'}" type="button" data-caret="${esc(key)}"
+                aria-label="${collapsed ? '展开' : '收起'} ${esc(b.name)}" ${hasKids ? '' : 'tabindex="-1" aria-hidden="true"'}>
+          <svg class="icon" viewBox="0 0 24 24" style="transform:rotate(${collapsed ? 0 : 90}deg);transition:transform 140ms">
+            <path d="M9 6l6 6-6 6"/>
+          </svg>
+        </button>
+        <span class="dot${b.cubes.length ? ' ok' : ''}" aria-hidden="true"></span>
+        <span class="nm" title="${esc(b.name)}">${esc(b.name)}</span>
+        ${tags.join('')}${locsHtml}
+      </div>`);
+    if (!collapsed) kids.forEach(k => walk(k, depth + 1));
+  };
+
+  // 根：没有 parent 的；parent 缺失的也算根（会带 err 标签）
+  const roots = model.bones.filter(b => !b.parent || !A.names.has(b.parent));
+  roots.forEach(b => walk(b, 0));
+
+  // 兜底：环里的骨骼可能既不是根也没被挂上
+  const shown = new Set();
+  const mark = b => { shown.add(b.name); (A.children.get(b.name) || []).forEach(mark); };
+  roots.forEach(mark);
+  model.bones.forEach(b => { if (!shown.has(b.name)) { walk(b, 0); mark(b); } });
+
+  host.innerHTML = html.join('');
+  const locTotal = model.bones.reduce((n, b) => n + (b.locators ? b.locators.length : 0), 0);
+  const countTxt = `${model.bones.length} 骨骼 · ${A.cubeCount} 方块`;
+  $('#treeCount').textContent = countTxt;
+  $('#treeCount').title = countTxt;
+}
+
+/* ============ 渲染：详情 ============ */
+function renderDetail() {
+  const model = curModel();
+  const host = $('#detail');
+  if (!model) { host.innerHTML = emptyDetail(); $('#detailCount').textContent = ''; return; }
+  const b = model.bones.find(x => x.name === state.bone) || null;
+  if (!b) {
+    host.innerHTML = `
+      <h2>${esc(model.id)}</h2>
+      <div class="sub">${esc(state.doc.file || '（粘贴）')} · format ${esc(model.formatVersion || state.doc.formatVersion || '?')}</div>
+      <dl class="grid-kv">
+        <dt>贴图</dt><dd>${model.texture.w}×${model.texture.h}</dd>
+        <dt>骨骼</dt><dd>${model.bones.length}</dd>
+        <dt>立方体</dt><dd>${state.analysis.cubeCount}</dd>
+        <dt>定位点</dt><dd class="${model.bones.some(x => x.locators && x.locators.length) ? '' : 'muted'}">${model.bones.reduce((n, x) => n + (x.locators ? x.locators.length : 0), 0) || '—'}</dd>
+        <dt>visible_bounds</dt><dd class="${model.visibleBounds.w == null ? 'muted' : ''}">${model.visibleBounds.w == null ? '未写' : `${fmtNum(model.visibleBounds.w)} × ${fmtNum(model.visibleBounds.h)} · offset [${fmtVec(model.visibleBounds.offset)}]`}</dd>
+      </dl>
+      <div class="hint">左边点一根骨骼看它的 pivot / rotation 和立方体；右边是检查结果，点一条会跳到对应骨骼。</div>`;
+    $('#detailCount').textContent = '';
+    return;
+  }
+  const kids = state.analysis.children.get(b.name) || [];
+  const rows = b.cubes.map((c, i) => {
+    const span = c.uv ? boxUVSpan(c.size) : null;
+    const oob = c.uv && model.texture.w > 0 && span && (c.uv[0] + span.w > model.texture.w + 0.001 || c.uv[1] + span.h > model.texture.h + 0.001);
+    const badSize = c.size.some(v => v <= 0);
+    return `<tr>
+      <td>${i + 1}</td>
+      <td>${fmtVec(c.origin)}</td>
+      <td class="${badSize ? 'bad' : ''}">${fmtVec(c.size)}</td>
+      <td class="${oob ? 'warn' : ''}">${c.uv ? `[${c.uv[0]}, ${c.uv[1]}]` : (c.uvFace ? '逐面 ×' + Object.keys(c.uvFace).length : '—')}</td>
+      <td>${c.pivot ? fmtVec(c.pivot) : '—'}</td>
+      <td>${c.rotation ? fmtVec(c.rotation) : '—'}</td>
+      <td>${c.inflate !== undefined ? fmtNum(c.inflate) : '—'}</td>
+      <td>${c.mirror ? 'yes' : '—'}</td>
+    </tr>`;
+  }).join('');
+
+  host.innerHTML = `
+    <h2>${esc(b.name)}</h2>
+    <div class="sub">${kids.length} 个子骨骼 · ${b.cubes.length} 个立方体${b.parent ? ` · parent = ${esc(b.parent)}` : ' · 根骨骼'}</div>
+    <dl class="grid-kv">
+      <dt>pivot</dt><dd class="${b.pivot ? '' : 'muted'}">${b.pivot ? fmtVec(b.pivot) : '未写（默认 0,0,0）'}</dd>
+      <dt>rotation</dt><dd class="${b.rotation ? '' : 'muted'}">${b.rotation ? fmtVec(b.rotation) : '未写'}</dd>
+      <dt>parent</dt><dd class="${b.parent ? '' : 'muted'}">${b.parent ? esc(b.parent) : '—（根）'}</dd>
+      <dt>mirror / inflate</dt><dd>${b.mirror ? 'mirror' : '—'} · ${b.inflate !== undefined ? fmtNum(b.inflate) : '—'}</dd>
+      <dt>标记</dt><dd>${[b.neverRender && 'neverRender', b.reset && 'reset', b.binding && 'binding', b.bindRotation && 'bind_pose_rotation'].filter(Boolean).join(' · ') || '—'}</dd>
+      <dt>locators</dt><dd class="${b.locators && b.locators.length ? '' : 'muted'}">${b.locators && b.locators.length
+        ? `<div class="loc-list">${locsOf(b).map(l => `<span class="loc-chip"><b>${esc(l.name)}</b>${l.offset ? `<i>[${fmtVec(l.offset)}]</i>` : ''}</span>`).join('')}</div>`
+        : '—'}</dd>
+      ${b.textureMeshes ? `<dt>texture_meshes</dt><dd>${b.textureMeshes}</dd>` : ''}
+    </dl>
+    <div class="sec-t">立方体<span class="line"></span><span style="color:var(--text-3);font-weight:400">${b.cubes.length}</span></div>
+    ${b.cubes.length ? `<div style="overflow-x:auto"><table class="cubes">
+      <thead><tr><th>#</th><th>origin</th><th>size</th><th>uv</th><th>pivot</th><th>rotation</th><th>inflate</th><th>mirror</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>` : `<div class="hint">这根骨骼没有立方体${kids.length ? '，但下面挂着子骨骼' : ''}。</div>`}
+  `;
+  $('#detailCount').textContent = b.cubes.length ? `${b.cubes.length} cube` : '';
+}
+
+/* ============ 视图切换 ============ */
+state.view = 'detail';
+state.zoom = 1;
+
+function setView(v) {
+  state.view = v;
+  $$('.tab').forEach(t => {
+    const on = t.dataset.view === v;
+    t.classList.toggle('on', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  $('#detailWrap').style.display = v === 'detail' ? 'flex' : 'none';
+  $('#diagramWrap').style.display = v === 'tree' ? 'flex' : 'none';
+  if (v === 'tree') renderDiagram();
+  else drawUV();
+}
+
+/* ============ 结构图（SVG 树状图） ============ */
+const measureCtx = (() => {
+  const c = document.createElement('canvas').getContext('2d');
+  c.font = '11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  return c;
+})();
+const textW = s => Math.ceil(measureCtx.measureText(s).width);
+
+function renderDiagram() {
+  const svg = $('#diagram');
+  const model = curModel();
+  $('#diagramHint').textContent = '';
+  if (!model) { svg.innerHTML = ''; svg.setAttribute('width', 0); svg.setAttribute('height', 0); return; }
+  const A = state.analysis;
+
+  // ---- 布局：横向（根在左，子往右） ----
+  const BOX_H = 24, GAP_X = 30, GAP_Y = 7, PAD = 14;
+  const nodes = [];
+  const index = new Map();     // name -> node（重名只取第一个）
+  const roots = model.bones.filter(b => !b.parent || !A.names.has(b.parent));
+  let row = 0;
+  const guardMax = model.bones.length * 3 + 16;
+  let guard = 0;
+
+  const walk = (b, depth, parentNode) => {
+    if (guard++ > guardMax) return;
+    const node = { b, depth, row: row++, parent: parentNode, kids: [] };
+    nodes.push(node);
+    if (!index.has(b.name)) index.set(b.name, node);
+    if (parentNode) parentNode.kids.push(node);
+    for (const k of (A.children.get(b.name) || [])) {
+      if (k === b) continue;
+      walk(k, depth + 1, node);
+    }
+  };
+  roots.forEach(r => walk(r, 0, null));
+  // 兜底：没被走到的（成环的那批）
+  const walked = new Set(nodes.map(n => n.b));
+  model.bones.forEach(b => { if (!walked.has(b)) walk(b, 0, null); });
+
+  // ---- 全是根（1.8 老格式）：改成网格平铺，别排成一根长条 ----
+  const allRoots = nodes.length > 8 && nodes.every(n => !n.parent);
+  if (allRoots) {
+    const perCol = Math.ceil(nodes.length / Math.ceil(nodes.length / 12));
+    nodes.forEach((n, i) => { n.depth = Math.floor(i / perCol); n.row = i % perCol; });
+  }
+
+  // ---- 尺寸 ----
+  const maxDepth = nodes.reduce((m, n) => Math.max(m, n.depth), 0);
+  const colX = [];               // 每一列的 x
+  let x = PAD;
+  let maxRight = PAD;
+  for (let d = 0; d <= maxDepth; d++) {
+    // 该列最宽的名字
+    const need = Math.max(0, ...nodes.filter(n => n.depth === d).map(n => {
+      const tagW = n.b.cubes.length ? 26 : 0;
+      return textW(n.b.name) + 22 + tagW;
+    }));
+    const w = Math.max(112, Math.min(280, need));
+    colX.push({ x, w });
+    x += w + GAP_X;
+    maxRight = x - GAP_X;
+  }
+  const W = maxRight + PAD;
+  const maxRow = nodes.reduce((m, n) => Math.max(m, n.row), 0);
+  const H = PAD * 2 + (maxRow + 1) * (BOX_H + GAP_Y);
+
+  const yOf = n => PAD + n.row * (BOX_H + GAP_Y);
+  const nodeAt = new Map(nodes.map(n => [n.b, n]));
+
+  // ---- 选中链（高亮边） ----
+  const chain = new Set();
+  let cur = state.bone ? index.get(state.bone) : null;
+  let g2 = 0;
+  while (cur && g2++ < 64) { chain.add(cur); cur = cur.parent; }
+
+  const parts = [];
+  // 边：先画全部灰边、再画高亮边 —— 同一父骨的兄弟边共用同一段竖干，
+  // 若按节点顺序穿插绘制，后面的灰边会把已经画好的高亮竖干盖掉（中间变灰）。
+  const edgesOff = [], edgesOn = [];
+  for (const n of nodes) {
+    if (!n.parent) continue;
+    const px = colX[n.parent.depth].x + colX[n.parent.depth].w;
+    const py = yOf(n.parent) + BOX_H / 2;
+    const cx = colX[n.depth].x;
+    const cy = yOf(n) + BOX_H / 2;
+    const mx = px + GAP_X / 2;
+    const on = chain.has(n) && chain.has(n.parent);
+    (on ? edgesOn : edgesOff).push(`<path class="edge${on ? ' on' : ''}" d="M${px} ${py} H${mx} V${cy} H${cx}" />`);
+  }
+  parts.push(...edgesOff, ...edgesOn);
+  // 节点
+  for (const n of nodes) {
+    const b = n.b;
+    const cw = colX[n.depth].w, cx = colX[n.depth].x, cy = yOf(n);
+    const sel = state.bone === b.name;
+    const badParent = b.parent && !A.names.has(b.parent);
+    const isCyc = A.cyc.has(b.name);
+    const dup = (A.names.get(b.name) || []).length > 1;
+    let stroke = 'var(--border)', sw = 1, dash = '';
+    let fill = 'var(--card)';
+    if (sel) { stroke = 'var(--accent)'; sw = 1.6; fill = 'color-mix(in srgb, var(--accent) 16%, var(--card))'; }
+    else if (isCyc) { stroke = 'var(--red)'; dash = '3 2'; }
+    else if (badParent) { stroke = 'var(--amber)'; dash = '3 2'; }
+    else if (dup) { stroke = 'var(--amber)'; }
+    const label = b.name;
+    const tag = b.cubes.length ? `${b.cubes.length}` : '';
+    parts.push(`<g class="n" data-bone="${esc(b.name)}" tabindex="0" role="treeitem" aria-selected="${sel}" aria-label="${esc(b.name)}${b.cubes.length ? '，' + b.cubes.length + ' 个立方体' : ''}">
+      <rect x="${cx}" y="${cy}" width="${cw}" height="${BOX_H}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ''} />
+      <circle cx="${cx + 9}" cy="${cy + BOX_H / 2}" r="2.5" fill="${b.cubes.length ? 'var(--green)' : 'var(--text-3)'}" opacity="${b.cubes.length ? .8 : .6}" />
+      <text x="${cx + 17}" y="${cy + BOX_H / 2 + 3.6}" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+            font-size="11" fill="${sel ? 'var(--text)' : 'var(--text-2)'}">${esc(clipText(label, cw - 30 - (tag ? 14 : 0)))}</text>
+      ${tag ? `<text x="${cx + cw - 9}" y="${cy + BOX_H / 2 + 3.6}" text-anchor="end" font-size="10" font-family="ui-monospace, monospace" fill="var(--text-3)">${tag}</text>` : ''}
+    </g>`);
+  }
+
+  const z = state.zoom;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', Math.round(W * z));
+  svg.setAttribute('height', Math.round(H * z));
+  svg.innerHTML = parts.join('');
+  $('#zoomLabel').textContent = Math.round(z * 100) + '%';
+  const flat = model.bones.filter(b => !b.parent).length;
+  $('#diagramHint').textContent = `${nodes.length} 个节点 · 最深 ${maxDepth} 层` + (flat === model.bones.length && model.bones.length > 1 ? ' · 全是根（无 parent），按网格铺开' : '');
+}
+
+function clipText(s, maxW) {
+  if (textW(s) <= maxW) return s;
+  let out = s;
+  while (out.length > 1 && textW(out + '…') > maxW) out = out.slice(0, -1);
+  return out + '…';
+}
+
+function emptyDetail() {
+  return `<div class="empty-state">
+    还没有载入文件。<br>点右上 <code>导入 geo JSON</code> 选文件，或从 <code>示例…</code> 里挑一个模型。
+  </div>`;
+}
+
+/* ============ 渲染：检查结果 ============ */
+function renderIssues() {
+  const host = $('#issues');
+  const model = curModel();
+  if (!model) { host.innerHTML = ''; $('#issueCount').textContent = ''; return; }
+  const A = state.analysis;
+  const order = ['error', 'warn', 'info'];
+  const groups = new Map();
+  for (const it of A.issues) {
+    if (!groups.has(it.group)) groups.set(it.group, []);
+    groups.get(it.group).push(it);
+  }
+  const errs = A.issues.filter(i => i.lv === 'error').length;
+  const warns = A.issues.filter(i => i.lv === 'warn').length;
+  const infos = A.issues.length - errs - warns;
+  $('#issueCount').textContent = A.issues.length
+    ? [errs ? `${errs} 错` : '', warns ? `${warns} 警` : '', infos ? `${infos} 提示` : ''].filter(Boolean).join(' · ')
+    : 'pass';
+
+  if (!A.issues.length) { host.innerHTML = `<div class="ok-note">${ic('check')} 没有发现问题：parent 完整、没有重名、没有环、UV 都在贴图内。</div>`; return; }
+
+  const html = [];
+  const sorted = [...groups.entries()].sort((a, b) => {
+    const la = Math.min(...a[1].map(i => order.indexOf(i.lv)));
+    const lb = Math.min(...b[1].map(i => order.indexOf(i.lv)));
+    return la - lb || b[1].length - a[1].length;
+  });
+  for (const [g, arr] of sorted) {
+    html.push(`<div class="group"><div class="group-h">${ic(arr[0].lv === 'error' ? 'warn' : arr[0].lv === 'warn' ? 'warn' : 'info')}${esc(g)}<span class="n">${arr.length}</span></div>`);
+    for (const it of arr) {
+      html.push(`<div class="issue ${it.lv}"${it.bone ? ` data-bone="${esc(it.bone)}" role="button" tabindex="0"` : ''}>
+        <span class="lv" aria-hidden="true"></span><span class="txt">${it.text}</span></div>`);
+    }
+    html.push('</div>');
+  }
+  host.innerHTML = html.join('');
+}
+
+/* ============ 渲染：UV ============ */
+function drawUV() {
+  const cv = $('#uv'), model = curModel();
+  const dims = $('#uvDims');
+  if (!model || !model.texture.w || !model.texture.h) {
+    dims.textContent = model ? `${model.texture.w || '?'} × ${model.texture.h || '?'}` : '—';
+    const ctx = cv.getContext('2d');
+    cv.width = 300; cv.height = 120;
+    ctx.clearRect(0, 0, 300, 120);
+    ctx.fillStyle = cssVar('--text-3'); ctx.font = '11px ui-monospace, monospace';
+    ctx.fillText(model ? '没有贴图尺寸，无法画 UV' : '载入模型后显示', 12, 26);
+    return;
+  }
+  const anyCubes = model.bones.some(b => b.cubes.length);
+  if (!anyCubes) {
+    const ctx0 = cv.getContext('2d');
+    cv.width = 300; cv.height = 96;
+    ctx0.clearRect(0, 0, 300, 96);
+    ctx0.fillStyle = cssVar('--text-3'); ctx0.font = '11px ui-monospace, monospace';
+    ctx0.fillText('这个模型没有立方体（可能只用 texture_meshes）', 12, 26);
+    return;
+  }
+  const tw = model.texture.w, th = model.texture.h;
+  dims.textContent = `${tw} × ${th}`;
+  const boxW = cv.parentElement.clientWidth || 300;
+  const maxH = 200;
+  const scale = Math.min((boxW - 2) / tw, maxH / th, 8);
+  cv.width = Math.max(40, Math.round(tw * scale));
+  cv.height = Math.max(40, Math.round(th * scale));
+  const ctx = cv.getContext('2d');
+  const bw = cv.width, bh = cv.height;
+  ctx.clearRect(0, 0, bw, bh);
+
+  // 背景网格：每 8 像素一格（贴图坐标）
+  const cs = cssVar('--border'), bg2 = cssVar('--bg-2');
+  ctx.fillStyle = bg2; ctx.fillRect(0, 0, bw, bh);
+  ctx.strokeStyle = cs; ctx.lineWidth = 1;
+  const step = 8 * scale;
+  ctx.beginPath();
+  for (let x = step; x < bw; x += step) { ctx.moveTo(Math.round(x) + .5, 0); ctx.lineTo(Math.round(x) + .5, bh); }
+  for (let y = step; y < bh; y += step) { ctx.moveTo(0, Math.round(y) + .5); ctx.lineTo(bw, Math.round(y) + .5); }
+  ctx.stroke();
+
+  const accent = cssVar('--accent'), red = cssVar('--red'), grey = cssVar('--text-3');
+  const drawRect = (x, y, w, h, fill, stroke, lw) => {
+    if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; }
+    ctx.fillStyle = fill; ctx.fillRect(x, y, w, h);
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.strokeRect(x + .5, y + .5, Math.max(1, w - 1), Math.max(1, h - 1)); }
+  };
+
+  const selBone = model.bones.find(b => b.name === state.bone);
+  const all = [];
+  for (const b of model.bones) for (const c of b.cubes) all.push({ b, c });
+
+  const paint = (b, c, isSel) => {
+    if (c.uv) {
+      const span = boxUVSpan(c.size);
+      const x = c.uv[0] * scale, y = c.uv[1] * scale, w = span.w * scale, h = span.h * scale;
+      const oob = c.uv[0] + span.w > tw + .001 || c.uv[1] + span.h > th + .001;
+      drawRect(x, y, w, h, oob ? hexA(red, .3) : hexA(isSel ? accent : grey, isSel ? .3 : .16), oob ? red : (isSel ? accent : null), 1);
+    } else if (c.uvFace) {
+      for (const f of Object.values(c.uvFace)) {
+        const uv = f && f.uv, sz = f && f.uv_size;
+        if (!Array.isArray(uv) || !Array.isArray(sz)) continue;
+        const x = uv[0] * scale, y = uv[1] * scale, w = sz[0] * scale, h = sz[1] * scale;
+        const oob = uv[0] + Math.abs(sz[0]) > tw + .001 || uv[1] + Math.abs(sz[1]) > th + .001;
+        drawRect(x, y, w, h, oob ? hexA(red, .3) : hexA(isSel ? accent : grey, isSel ? .26 : .12), oob ? red : (isSel ? accent : null), 1);
+      }
+    }
+  };
+
+  // 先画非选中，再画选中（叠在上面）
+  if (state.uvAll) all.filter(x => !selBone || x.b.name !== selBone.name).forEach(({ b, c }) => paint(b, c, false));
+  if (selBone) selBone.cubes.forEach(c => paint(selBone, c, true));
+}
+
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
+function hexA(color, a) {
+  const c = color.trim();
+  if (c.startsWith('#')) {
+    const h = c.length === 4 ? '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c;
+    const r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+  if (c.startsWith('rgb')) return c.replace(/rgba?\(([^)]+)\)/, (m, p) => `rgba(${p.split(',').slice(0, 3).join(',')},${a})`);
+  return c;
+}
+
+/* ============ 主渲染 ============ */
+function render() {
+  const model = curModel();
+  state.analysis = model ? analyze(model) : null;
+  renderTree();
+  renderDetail();
+  renderIssues();
+  drawUV();
+  renderModelSwitch();
+  if (state.view === 'tree') renderDiagram();
+  const fileLoc = model ? model.bones.reduce((n, b) => n + (b.locators ? b.locators.length : 0), 0) : 0;
+  $('#fileLabel').textContent = state.doc ? `${state.doc.file || '粘贴的 JSON'} · ${state.doc.models.length} 个模型` + (fileLoc ? ` · ${fileLoc} 定位点` : '') : '未载入文件 · 先选一个示例';
+}
+
+function curModel() { return state.doc ? state.doc.models[state.mi] : null; }
+
+function pickFirstBone(model) {
+  if (!model) return null;
+  const withCubes = model.bones.find(b => b.cubes.length);
+  return (withCubes || model.bones[0] || {}).name || null;
+}
+
+function renderModelSwitch() {
+  const host = $('#modelSwitch');
+  const models = state.doc ? state.doc.models : [];
+  if (models.length <= 1) { host.style.display = 'none'; host.innerHTML = ''; return; }
+  host.style.display = 'block';
+  host.innerHTML = `<div style="font-size:11px;color:var(--text-3);margin-bottom:6px">这个文件里有 ${models.length} 个模型</div>` +
+    models.map((m, i) => `<button class="btn${i === state.mi ? ' primary' : ''}" type="button" data-mi="${i}"
+      style="height:26px;padding:0 8px;font:11px/1 var(--mono);margin:0 4px 4px 0">${esc(m.id)}</button>`).join('');
+}
+
+/* ============ 载入 ============ */
+function loadRaw(raw, file) {
+  let doc;
+  try { doc = normalizeDoc(raw); } catch (e) { toast('解析失败：' + e.message); return false; }
+  if (!doc.models.length) { toast('没有找到 minecraft:geometry / geometry.*'); return false; }
+  state.doc = { file: file || '', formatVersion: doc.formatVersion, models: doc.models };
+  state.mi = 0;
+  state.bone = pickFirstBone(doc.models[0]);
+  state.expanded.clear(); state.collapsed.clear();
+  render();
+  const total = doc.models.reduce((n, m) => n + m.bones.length, 0);
+  toast(`已载入 ${doc.models.length} 个模型 · ${total} 根骨骼`);
+  return true;
+}
+
+function loadText(text, file) {
+  let raw;
+  try { raw = JSON.parse(looseJSON(text)); }
+  catch (e) { toast('JSON 解析失败：' + e.message.slice(0, 80)); return false; }
+  return loadRaw(raw, file);
+}
+
+function loadSample(key) {
+  const s = GEO_SAMPLES.find(x => x.key === key);
+  if (!s) return;
+  const models = JSON.parse(JSON.stringify(s.models));
+  models.forEach(m => { m.formatVersion = s.formatVersion; });
+  state.doc = { file: s.file, formatVersion: s.formatVersion, models };
+  state.mi = 0; state.bone = pickFirstBone(models[0]); state.expanded.clear(); state.collapsed.clear();
+  const sel = document.getElementById('selSample');
+  if (sel) sel.value = s.key;
+  render();
+  toast(`已载入示例：${s.label}`);
+}
+
+/* ============ 交互 ============ */
+$('#tree').addEventListener('click', e => {
+  const caret = e.target.closest('[data-caret]');
+  if (caret) {
+    const key = caret.dataset.caret;
+    if (state.collapsed.has(key)) state.collapsed.delete(key); else state.collapsed.add(key);
+    renderTree();
+    return;
+  }
+  const node = e.target.closest('[data-bone]');
+  if (node) { state.bone = node.dataset.bone; renderTree(); renderDetail(); drawUV(); if (state.view === 'tree') renderDiagram(); }
+});
+
+$('#issues').addEventListener('click', e => {
+  const it = e.target.closest('[data-bone]');
+  if (!it) return;
+  const name = it.dataset.bone;
+  state.bone = name;
+  // 展开它的所有祖先
+  const model = curModel();
+  if (model) {
+    const byName = new Map(model.bones.map(b => [b.name, b]));
+    let cur = byName.get(name), guard = 0;
+    const path = [];
+    while (cur && cur.parent && guard++ < 64) { path.push(cur.parent); cur = byName.get(cur.parent); }
+    // 简化：清空 collapsed 里所有祖先路径的 key
+    state.collapsed.forEach(k => { const n = k.split('#')[0]; if (path.includes(n) || n === name) state.collapsed.delete(k); });
+  }
+  renderTree(); renderDetail(); drawUV(); if (state.view === 'tree') renderDiagram();
+  const el = $(`.node[data-bone="${CSS.escape(name)}"]`);
+  if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+});
+
+$('#issues').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const it = e.target.closest('[data-bone]');
+  if (it) { e.preventDefault(); it.click(); }
+});
+
+$('#modelSwitch').addEventListener('click', e => {
+  const b = e.target.closest('[data-mi]');
+  if (!b) return;
+  state.mi = +b.dataset.mi; state.bone = pickFirstBone(curModel()); state.collapsed.clear();
+  render();
+});
+
+$('#btnExpand').addEventListener('click', () => { state.collapsed.clear(); renderTree(); });
+$('#btnCollapse').addEventListener('click', () => {
+  const model = curModel(); if (!model) return;
+  const A = state.analysis;
+  // 只收起有子骨的节点
+  model.bones.forEach(b => { if ((A.children.get(b.name) || []).length) state.collapsed.add(b.name + '#0'); });
+  // 任意深度都试一遍（key 里含 depth，简化：给所有出现过的 key 都塞一遍）
+  for (let d = 1; d < 12; d++) model.bones.forEach(b => { if ((A.children.get(b.name) || []).length) state.collapsed.add(b.name + '#' + d); });
+  renderTree();
+});
+$('#btnRecheck').addEventListener('click', () => { render(); toast('已重新检查'); });
+
+$('#uvAll').addEventListener('change', e => { state.uvAll = e.target.checked; drawUV(); });
+
+$('#btnImport').addEventListener('click', () => $('#file').click());
+$('#file').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => loadText(String(r.result), f.name);
+  r.readAsText(f, 'utf-8');
+  e.target.value = '';
+});
+
+$('#btnPaste').addEventListener('click', () => {
+  openModal('粘贴 geo JSON', `<textarea id="pasteArea" placeholder='把 .geo.json 的内容粘进来（支持 // 注释与尾逗号）'></textarea>`,
+    [{ label: '取消', close: true }, { label: '解析', primary: true, onClick: () => {
+      const t = $('#pasteArea').value.trim();
+      if (!t) { toast('内容是空的'); return; }
+      if (loadText(t, '粘贴的 JSON')) closeModal();
+    } }]);
+  setTimeout(() => $('#pasteArea') && $('#pasteArea').focus(), 30);
+});
+
+$('#selSample').addEventListener('change', e => {
+  const v = e.target.value; e.target.value = '';
+  if (v) loadSample(v);
+});
+
+$('#btnTheme').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem(LS_THEME, next); } catch (e) {}
+  drawUV();
+});
+
+$('#btnAbout').addEventListener('click', () => {
+  openModal('关于 Bedrock Geo Lab', `
+    <div class="hint" style="font-size:12.5px;line-height:1.8">
+      <p style="margin:0 0 10px">把 Mojang <code>bedrock-samples</code> 里的 <code>.geo.json</code> 拆开看：骨骼层级、pivot / rotation、立方体与 UV，并顺手做几项结构检查。</p>
+      <p style="margin:0 0 10px">支持的三种外壳：<code>minecraft:geometry: [ … ]</code>、<code>minecraft:geometry: { "geometry.x": … }</code>、以及 1.8 文件把 <code>"geometry.x"</code> 直接写在顶层的写法。</p>
+      <p style="margin:0 0 10px">检查项：重名骨骼 · parent 指向不存在的骨骼 · 层级成环 · 空骨骼 · 缺 pivot · 立方体尺寸异常 · UV 超出贴图 · 缺贴图尺寸。</p>
+      <p style="margin:0">构建 ${esc(BUILD)} · 素材来自 bedrock-samples v1.26.50.4（194 个 .geo.json / 217 个模型）。</p>
+    </div>`, [{ label: '关闭', primary: true, close: true }]);
+});
+
+/* 拖文件进窗口 */
+['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); document.body.style.outline = '2px dashed var(--accent)'; document.body.style.outlineOffset = '-6px'; }));
+['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { document.body.style.outline = ''; }));
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => loadText(String(r.result), f.name);
+  r.readAsText(f, 'utf-8');
+});
+
+/* ============ 弹窗 / 提示 ============ */
+function openModal(title, bodyHTML, actions) {
+  $('#modalTitle').textContent = title;
+  $('#modalBody').innerHTML = bodyHTML;
+  const foot = $('#modalFoot'); foot.innerHTML = '';
+  (actions || []).forEach(a => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn' + (a.primary ? ' primary' : '');
+    b.textContent = a.label;
+    b.addEventListener('click', () => { if (a.onClick) a.onClick(); if (a.close) closeModal(); });
+    foot.appendChild(b);
+  });
+  $('#modal').classList.add('open');
+}
+function closeModal() { $('#modal').classList.remove('open'); }
+$('#modal').addEventListener('click', e => { if (e.target.matches('[data-close]')) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+let toastTimer = 0;
+function toast(msg) {
+  const host = $('#toasts');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `${ic('check')}<span>${esc(msg)}</span>`;
+  host.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 200ms'; setTimeout(() => el.remove(), 220); }, 2200);
+}
+
+/* 中间面板：视图切换 + 缩放 */
+$$('.tab').forEach(t => t.addEventListener('click', () => setView(t.dataset.view)));
+$('#zoomIn').addEventListener('click', () => { state.zoom = Math.min(2, +(state.zoom + 0.15).toFixed(2)); renderDiagram(); });
+$('#zoomOut').addEventListener('click', () => { state.zoom = Math.max(0.4, +(state.zoom - 0.15).toFixed(2)); renderDiagram(); });
+$('#zoomFit').addEventListener('click', () => {
+  const wrap = $('#diagramWrapInner');
+  const svg = $('#diagram');
+  const vb = (svg.getAttribute('viewBox') || '0 0 1 1').split(' ').map(Number);
+  if (vb[2] > 0) state.zoom = Math.max(0.4, Math.min(2, +((wrap.clientWidth - 4) / vb[2]).toFixed(2)));
+  renderDiagram();
+});
+// 结构图里点节点 / 回车选中
+$('#diagram').addEventListener('click', e => {
+  const g = e.target.closest('[data-bone]');
+  if (!g) return;
+  state.bone = g.dataset.bone;
+  renderTree(); renderDetail(); renderDiagram(); drawUV();
+});
+$('#diagram').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const g = e.target.closest('[data-bone]');
+  if (g) { e.preventDefault(); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+});
+
+/* ============ 启动 ============ */
+function boot() {
+  // 主题
+  let th = 'dark';
+  try { th = localStorage.getItem(LS_THEME) || 'dark'; } catch (e) {}
+  document.documentElement.setAttribute('data-theme', th);
+
+  // 示例下拉
+  const sel = $('#selSample');
+  GEO_SAMPLES.forEach(s => {
+    const o = document.createElement('option');
+    o.value = s.key;
+    // 下拉里只放「名字 · 版本」，那句说明放进 title 与载入后的 toast，避免选项被截断
+    const short = s.label.split(/\s*·\s*/)[0];
+    o.textContent = `${short} · ${s.formatVersion}`;
+    o.title = s.label;
+    sel.appendChild(o);
+  });
+
+  // 支持 ?sample=horse 直接打开某个示例（便于分享 / 截图）
+  const want = new URLSearchParams(location.search).get('sample');
+  if (want && GEO_SAMPLES.some(x => x.key === want)) { loadSample(want); return; }
+
+  // 默认载入第一个示例
+  if (GEO_SAMPLES.length) loadSample(GEO_SAMPLES[0].key);
+  else render();
+
+  window.addEventListener('resize', () => drawUV());
+}
+boot();
+</script>
+</body>
+</html>

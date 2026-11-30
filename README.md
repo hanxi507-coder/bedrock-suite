@@ -1,0 +1,65 @@
+# Bedrock Labs · 四个工具整合成一个入口
+
+把四个原本各自独立的单文件工具放进同一个入口，共用一套主题与界面缩放；每个模块仍跑在自己的 iframe 里，切走不销毁，切回来还是原来的状态。
+
+| 模块 | 原项目目录 | 独立端口 |
+| --- | --- | --- |
+| 动画叠加 | `D:\scripts\bedrock-anim-lab` | 8765 |
+| 几何结构 | `D:\scripts\bedrock-geo-lab` | 8767 |
+| 动画查询 | `D:\scripts\bedrock-anim-query` | 8768 |
+| 控制器 | `D:\scripts\bedrock-ctrl-lab` | 8769 |
+
+整合外壳自己跑在 **8770**：`http://127.0.0.1:8770/`
+
+## 为什么不合成一个页面
+
+四个站点各自带一整套 CSS 变量、同名 ID（`#list`、`#tree`、`#stage`…）和同名全局函数（`render`、`boot`…），合并就要重写命名空间；`动画查询` 单个产物已经 900 KB+，全塞进一个文件既难维护也拖慢首屏。所以这里做的是**同源 iframe 外壳**：
+
+- 同源 → 外壳可以直接写 `iframe.contentDocument.documentElement.dataset.theme` 和 `.style.zoom`，**四个子站一行代码都不用改**；
+- 子站仍可独立访问、独立构建、独立部署；
+- 切模块只是隐藏 iframe，滚动位置、选中项、输入框内容都留着。
+
+## 目录
+
+```
+bedrock-suite/
+  index.html          外壳（tab、主题、缩放、关于）
+  server.js           静态服务，默认 8770
+  sync.js             从四个源站拷构建产物
+  pages/
+    anim.html  geo.html  query.html  ctrl.html
+    manifest.json     每个模块的标题 / 构建时间 / 大小 / 内容指纹
+    avatar.png  bili.png
+  preview.png
+```
+
+`pages/*.html` 是**产物**，不要手改；要改就去源站改 `app.src.html` 再重新同步。
+
+## 用法
+
+```powershell
+# 1) 改完任意源站后，先把源站构建一遍（各站的 build 脚本）
+cd D:\scripts\bedrock-anim-query ; node build.js      # 举例
+
+# 2) 同步到外壳
+cd D:\scripts\bedrock-suite ; node sync.js
+#   ok anim 176 KB · geo 85 KB · query 922 KB · ctrl 207 KB
+
+# 3) 起服务
+node server.js            # 或 node server.js 8771
+#   Bedrock Labs → http://127.0.0.1:8770/
+```
+
+`sync.js` 会顺手记下每个页面的 `<title>`、`构建 MM-DD HH:MM`（有就记）、字节数和 sha1 前 8 位到 `pages/manifest.json`，方便确认线上跑的是哪一版。
+
+## 外壳里的操作
+
+- 顶部四个 tab：点，或按数字键 `1`–`4`；`#geo` 这类 hash 可以直接定位到模块。
+- 右上 `100%`：界面缩放 80%–150%（先点开、拖滑块或点 90 / 100 / 125），外壳和四个 iframe 一起缩放。
+- 右上月亮/太阳：切换暗 / 亮主题，同样一次性作用到外壳与所有 iframe；在某个模块里自己点主题，外壳也会跟着变。
+- `关于`：作者、四个模块与端口、数据来源与实现说明。
+- 状态记在 localStorage：`bedrock-suite.state`（当前 tab）、`.theme`、`.ui`。
+
+## 服务端
+
+`server.js` 只做静态读取：`no-store`、`nosniff`，路径先 `path.resolve` 再校验必须落在本目录内（`..`、`%2e%2e`、`%00` 一律 400/403）。
