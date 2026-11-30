@@ -32,7 +32,7 @@ button{font:inherit;color:inherit}
 /* ---------- 顶栏 ---------- */
 .nav{
   position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;
-  padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--border);
+  min-height:60px;box-sizing:border-box; padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--border);
 }
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .mark{
@@ -428,7 +428,7 @@ const GEO_SAMPLES = [{"key":"armor_stand","label":"盔甲架 · 经典人形","f
 
 /* ============ 常量 / 工具 ============ */
 const LS_THEME = 'bedrock-geo-lab.theme';
-const BUILD = '11-30 21:40';
+const BUILD = '11-30 22:55';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

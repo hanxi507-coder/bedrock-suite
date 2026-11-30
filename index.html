@@ -478,9 +478,9 @@ const SUITE_CSS = '#btnUi,.ui-pop,#btnTheme,#btnAbout,.st-author,.author,.bl-aut
   '.suite-bar,.suite-bar-l{display:flex;align-items:center;gap:6px;flex:0 0 auto}' +
   '.suite-bar{margin-left:10px;padding-left:10px;border-left:1px solid var(--border,#27272A)}' +
   '.suite-bar-l{margin-right:12px;padding-right:0;order:-1}' +
-  '.suite-bar .btn,.suite-bar-l .btn{height:30px}' +
+  '.suite-bar .btn,.suite-bar-l .btn{flex:0 0 auto;white-space:nowrap}' +
   '.suite-bar .btn[data-suite="ui"]{min-width:54px;justify-content:center;font-variant-numeric:tabular-nums}' +
-  '.suite-bar .icon,.suite-bar-l .icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}';
+  '.suite-bar .btn svg.icon,.suite-bar-l .btn svg.icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}';
 
 function mountSuite(d) {
   try {
