@@ -8,7 +8,7 @@
 :root{
   --bg:#09090B; --bg-2:#111113; --card:#141417; --hover:#1C1C21; --border:#27272A;
   --text:#F4F4F5; --text-2:#A1A1AA; --text-3:#71717A; --accent:#6366F1;
-  --r:10px; --nav:54px;
+  --r:10px; --nav:0px;
   --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Consolas,monospace;
 }
 html[data-theme="light"]{
@@ -28,9 +28,9 @@ button{font:inherit;color:inherit}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
 
-/* ---------- 顶栏 ---------- */
+/* ---------- 顶栏（隐藏：控件改为注入各模块自己的导航条） ---------- */
 .nav{
-  flex:0 0 auto;display:flex;align-items:center;gap:12px;
+  display:none !important;flex:0 0 auto;align-items:center;gap:12px;
   height:var(--nav);padding:0 14px;border-bottom:1px solid var(--border);background:var(--bg-2);
 }
 .brand{display:flex;align-items:center;gap:9px;min-width:0;flex:0 0 auto}
@@ -43,7 +43,7 @@ a:hover{text-decoration:underline}
 
 /* ---------- 左侧站点栏（默认收起） ---------- */
 .side{
-  position:fixed;left:0;top:var(--nav);bottom:0;z-index:80;width:236px;
+  position:fixed;left:0;top:0;bottom:0;z-index:80;width:236px;
   display:flex;flex-direction:column;gap:4px;padding:10px 9px;
   background:var(--bg-2);border-right:1px solid var(--border);
   transform:translateX(-101%);transition:transform .18s cubic-bezier(.2,.8,.2,1);
@@ -71,7 +71,7 @@ a:hover{text-decoration:underline}
 .side .si .t b{display:block;font-size:12.5px;font-weight:600}
 .side .si .t em{display:block;margin-top:2px;font-style:normal;font-size:10.5px;line-height:1.45;color:var(--text-3)}
 .side .hint{margin-top:auto;padding:8px 3px 2px;color:var(--text-3);font-size:10.5px;line-height:1.5}
-.scrim{position:fixed;inset:var(--nav) 0 0 0;z-index:75;background:rgba(0,0,0,.32)}
+.scrim{position:fixed;inset:0;z-index:75;background:rgba(0,0,0,.32)}
 
 .spacer{flex:1 1 auto;min-width:8px}
 .actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
@@ -110,7 +110,7 @@ a:hover{text-decoration:underline}
 
 /* ---------- 缩放弹层 ---------- */
 .pop{
-  position:fixed;top:calc(var(--nav) + 8px);right:12px;z-index:70;width:248px;
+  position:fixed;top:8px;right:12px;z-index:70;width:248px;
   padding:13px 14px 12px;border:1px solid var(--border);border-radius:var(--r);
   background:var(--card);box-shadow:0 14px 38px rgba(0,0,0,.28);
 }
@@ -306,6 +306,7 @@ function toggleSide(open) {
   $('#side').classList.toggle('open', on);
   $('#scrim').hidden = !on;
   $('#btnNav').setAttribute('aria-expanded', String(on));
+  syncSuite();
 }
 
 function select(key, push = true) {
@@ -335,12 +336,7 @@ function select(key, push = true) {
         // 子页面默认主题可能与外壳不同，压一次再放开
         requestAnimationFrame(() => { if (doc(f)) doc(f).documentElement.dataset.theme = state.theme; });
       }
-      if (d && !d.getElementById('suite-chrome')) {
-        const st = d.createElement('style');
-        st.id = 'suite-chrome';
-        st.textContent = '#btnUi,.ui-pop,#btnTheme,#btnAbout,.st-author,.author,.bl-author{display:none!important}';
-        (d.head || d.documentElement).appendChild(st);
-      }
+      if (d) mountSuite(d);
       if (state.tab === key) hideLoading();
     });
     f.addEventListener('error', () => { f.dataset.ready = '1'; if (state.tab === key) { $('#loadingText').textContent = '这个模块加载失败，点遮罩关掉'; $('#loading').classList.add('slow'); } });
@@ -452,6 +448,92 @@ function setUi(v) {
   state.ui = n;
   applyUi();
   saveState();
+  syncSuite();
+}
+
+/* ---------- 一行导航：把外壳控件注入模块导航条 ---------- */
+const SUITE_ICON = {
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  sun: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  moon: '<circle cx="12" cy="12" r="4.2"/><path d="M12 3.2v2M12 18.8v2M3.2 12h2M18.8 12h2M5.8 5.8l1.4 1.4M16.8 16.8l1.4 1.4M18.2 5.8l-1.4 1.4M7.2 16.8l-1.4 1.4"/>'
+};
+function suiteBarHTML() {
+  return '<span class="suite-bar" id="suiteBar">' +
+    '<button class="btn icon-btn" type="button" data-suite="nav" title="站点列表（\` 键）" aria-label="站点列表">' +
+      '<svg class="icon" viewBox="0 0 24 24">' + SUITE_ICON.menu + '</svg></button>' +
+    '<button class="btn" type="button" data-suite="ui" title="调整界面大小">' + state.ui + '%</button>' +
+    '<button class="btn icon-btn" type="button" data-suite="theme" title="切换深浅色" aria-label="切换深浅色">' +
+      '<svg class="icon" viewBox="0 0 24 24">' + SUITE_ICON.sun + '</svg></button>' +
+    '<button class="btn" type="button" data-suite="about" title="关于">关于</button>' +
+    '</span>';
+}
+const SUITE_CSS = '#btnUi,.ui-pop,#btnTheme,#btnAbout,.st-author,.author,.bl-author{display:none!important}' +
+  '.suite-bar{display:flex;align-items:center;gap:6px;margin-left:10px;padding-left:10px;border-left:1px solid var(--border,#27272A);flex:0 0 auto}' +
+  '.suite-bar .btn{height:30px}' +
+  '.suite-bar .btn[data-suite="ui"]{min-width:54px;justify-content:center;font-variant-numeric:tabular-nums}' +
+  '.suite-bar .icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}';
+
+function mountSuite(d) {
+  try {
+    if (!d.getElementById('suite-chrome')) {
+      const st = d.createElement('style');
+      st.id = 'suite-chrome';
+      st.textContent = SUITE_CSS;
+      (d.head || d.documentElement).appendChild(st);
+    }
+    const nav = d.querySelector('header.nav') || d.querySelector('.nav');
+    if (nav && !d.getElementById('suiteBar')) nav.insertAdjacentHTML('beforeend', suiteBarHTML());
+  } catch (e) { return; }
+
+  if (!d.getElementById('suiteBar')) return;
+  const bar = d.getElementById('suiteBar');
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('[data-suite]');
+    if (!b) return;
+    const k = b.dataset.suite;
+    if (k === 'nav') suiteNav();
+    else if (k === 'ui') suiteUi();
+    else if (k === 'theme') suiteTheme();
+    else if (k === 'about') suiteAbout();
+  });
+  if (!bar.dataset.keys) {
+    bar.dataset.keys = '1';
+    d.addEventListener('keydown', e => {
+      const t = e.target;
+      if (t && t.closest && t.closest('input,textarea,select')) return;
+      if (e.key === '`') { e.preventDefault(); suiteNav(); return; }
+      if (e.key === 'Escape') { suiteEsc(); return; }
+      const n = Number(e.key);
+      if (n >= 1 && n <= MODS.length) { e.preventDefault(); suitePick(n - 1); }
+    });
+  }
+  syncSuite();
+}
+
+function suiteNav() { toggleUiPop(false); toggleSide(); }
+function suiteUi() { toggleSide(false); toggleUiPop(); }
+function suiteTheme() {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(); saveState(); syncSuite();
+}
+function suiteAbout() { toggleSide(false); toggleUiPop(false); openAbout(); }
+function suiteEsc() { toggleUiPop(false); if (state.side) { toggleSide(false); return; } const ov = document.querySelector('.ovl'); if (ov) ov.remove(); }
+function suitePick(i) { const m = MODS[i]; if (m) select(m.key); }
+
+/* 把外壳状态（缩放百分比、主题、抽屉开合）同步回每个模块条 */
+function syncSuite() {
+  frames.forEach(f => {
+    let d; try { d = doc(f); } catch (e) { return; }
+    if (!d) return;
+    const bar = d.getElementById('suiteBar');
+    if (!bar) return;
+    const ui = bar.querySelector('[data-suite="ui"]');
+    if (ui) ui.textContent = state.ui + '%';
+    const nav = bar.querySelector('[data-suite="nav"]');
+    if (nav) nav.setAttribute('aria-expanded', String(!!state.side));
+    const th = bar.querySelector('[data-suite="theme"] svg');
+    if (th) th.innerHTML = state.theme === 'dark' ? SUITE_ICON.sun : SUITE_ICON.moon;
+  });
 }
 
 /* ---------- 启动 ---------- */
@@ -473,6 +555,7 @@ function boot() {
     state.theme = state.theme === 'light' ? 'dark' : 'light';
     applyTheme();
     saveState();
+    syncSuite();
   });
 
   $('#btnUi').addEventListener('click', () => toggleUiPop());
