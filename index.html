@@ -461,19 +461,26 @@ const SUITE_ICON = {
 };
 function suiteBarHTML() {
   return '<span class="suite-bar" id="suiteBar">' +
-    '<button class="btn icon-btn" type="button" data-suite="nav" title="站点列表（\` 键）" aria-label="站点列表">' +
-      '<svg class="icon" viewBox="0 0 24 24">' + SUITE_ICON.menu + '</svg></button>' +
     '<button class="btn" type="button" data-suite="ui" title="调整界面大小">' + state.ui + '%</button>' +
     '<button class="btn icon-btn" type="button" data-suite="theme" title="切换深浅色" aria-label="切换深浅色">' +
       '<svg class="icon" viewBox="0 0 24 24">' + SUITE_ICON.sun + '</svg></button>' +
     '<button class="btn" type="button" data-suite="about" title="关于">关于</button>' +
     '</span>';
 }
+
+function suiteBarLeftHTML() {
+  return '<span class="suite-bar-l" id="suiteBarL">' +
+    '<button class="btn icon-btn" type="button" data-suite="nav" title="工具列表（\` 键）" aria-label="工具列表">' +
+      '<svg class="icon" viewBox="0 0 24 24">' + SUITE_ICON.menu + '</svg></button>' +
+    '</span>';
+}
 const SUITE_CSS = '#btnUi,.ui-pop,#btnTheme,#btnAbout,.st-author,.author,.bl-author{display:none!important}' +
-  '.suite-bar{display:flex;align-items:center;gap:6px;margin-left:10px;padding-left:10px;border-left:1px solid var(--border,#27272A);flex:0 0 auto}' +
-  '.suite-bar .btn{height:30px}' +
+  '.suite-bar,.suite-bar-l{display:flex;align-items:center;gap:6px;flex:0 0 auto}' +
+  '.suite-bar{margin-left:10px;padding-left:10px;border-left:1px solid var(--border,#27272A)}' +
+  '.suite-bar-l{margin-right:12px;padding-right:0;order:-1}' +
+  '.suite-bar .btn,.suite-bar-l .btn{height:30px}' +
   '.suite-bar .btn[data-suite="ui"]{min-width:54px;justify-content:center;font-variant-numeric:tabular-nums}' +
-  '.suite-bar .icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}';
+  '.suite-bar .icon,.suite-bar-l .icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}';
 
 function mountSuite(d) {
   try {
@@ -484,12 +491,18 @@ function mountSuite(d) {
       (d.head || d.documentElement).appendChild(st);
     }
     const nav = d.querySelector('header.nav') || d.querySelector('.nav');
-    if (nav && !d.getElementById('suiteBar')) nav.insertAdjacentHTML('beforeend', suiteBarHTML());
+    if (nav && !d.getElementById('suiteBar')) {
+      const left = document.createElement('template');
+      left.innerHTML = suiteBarLeftHTML();
+      nav.insertBefore(left.content.firstElementChild, nav.firstChild);
+      nav.insertAdjacentHTML('beforeend', suiteBarHTML());
+    }
   } catch (e) { return; }
 
-  if (!d.getElementById('suiteBar')) return;
   const bar = d.getElementById('suiteBar');
-  bar.addEventListener('click', e => {
+  const navEl = d.querySelector('header.nav') || d.querySelector('.nav') || bar;
+  if (!bar) return;
+  navEl.addEventListener('click', e => {
     const b = e.target.closest('[data-suite]');
     if (!b) return;
     const k = b.dataset.suite;
@@ -503,8 +516,8 @@ function mountSuite(d) {
     if (e.target.closest && e.target.closest('[data-suite="ui"]')) return;
     toggleUiPop(false);
   }, true);
-  if (!bar.dataset.keys) {
-    bar.dataset.keys = '1';
+  if (!navEl.dataset.keys) {
+    navEl.dataset.keys = '1';
     d.addEventListener('keydown', e => {
       const t = e.target;
       if (t && t.closest && t.closest('input,textarea,select')) return;
