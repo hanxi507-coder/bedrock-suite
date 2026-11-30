@@ -63,7 +63,7 @@ select.btn option{background:var(--card);color:var(--text)}
 /* ---------- 布局 ---------- */
 .wrap{
   display:grid;grid-template-columns:300px minmax(0,1fr) 340px;
-  gap:0;height:calc(100vh - 57px);min-height:0;
+  gap:0;height:calc(100vh - 57px - 28px);min-height:0;
 }
 .pane{display:flex;flex-direction:column;min-height:0;min-width:0}
 .pane + .pane{border-left:1px solid var(--border)}
@@ -243,6 +243,40 @@ select.btn option{background:var(--card);color:var(--text)}
 @media (prefers-reduced-motion: reduce){
   *{animation-duration:.01ms !important;transition-duration:.01ms !important}
 }
+
+/* ===== 统一 chrome：右下角作者卡片 + 关于弹层 ===== */
+.bl-author{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:2px 8px 2px 3px;border:1px solid transparent;border-radius:999px;background:none;color:var(--text-3);font:inherit;font-size:11.5px;line-height:1.5;cursor:pointer;transition:color .16s,border-color .16s,background .16s}
+.bl-author img{width:16px;height:16px;border-radius:3px;image-rendering:pixelated;box-shadow:0 0 0 1px var(--border-2, var(--border))}
+.bl-author:hover{color:var(--text);border-color:var(--border);background:var(--bg-2)}
+.bl-ab{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.42)}
+.bl-ab-card{width:min(560px,100%);max-height:82vh;overflow:auto;padding:18px 20px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);box-shadow:0 18px 48px rgba(0,0,0,.28)}
+.bl-ab h3{margin:0 0 14px;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bl-ab-close{border:1px solid var(--border);background:none;color:var(--text-2);font:inherit;font-size:12px;padding:3px 10px;border-radius:8px;cursor:pointer}
+.bl-ab-close:hover{color:var(--text);border-color:var(--border-2, var(--border))}
+.bl-ab-me{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+.bl-ab-me img.face{width:40px;height:40px;border-radius:9px;image-rendering:pixelated;box-shadow:0 0 0 1px var(--border)}
+.bl-ab-me b{font-size:15px;font-weight:600;display:block}
+.bl-ab-bili{display:inline-flex;align-items:center;gap:5px;margin-top:3px;color:var(--text-2);font-size:11.5px;text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:1px 8px 1px 2px}
+.bl-ab-bili:hover{color:var(--text);border-color:var(--border-2, var(--border))}
+.bl-ab-bili img{width:14px;height:14px;border-radius:50%}
+.bl-ab p{margin:0 0 12px;font-size:13px;line-height:1.8;color:var(--text-2)}
+.bl-ab p b{color:var(--text);font-weight:600}
+.bl-ab-kv{display:grid;grid-template-columns:78px 1fr;gap:6px 12px;margin:0 0 14px;font-size:12.5px;line-height:1.7;color:var(--text-2)}
+.bl-ab-kv dt{color:var(--text-3)}
+.bl-ab-kv dd{margin:0;color:var(--text-2)}
+.bl-ab-kv code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px;padding:1px 5px;border-radius:5px;background:var(--bg-2)}
+.bl-ab-links{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.bl-ab-links a{padding:4px 11px;border:1px solid var(--border);border-radius:999px;font-size:12px;color:var(--text-2);text-decoration:none}
+.bl-ab-links a:hover{color:var(--text);border-color:var(--border-2, var(--border));background:var(--bg-2)}
+.bl-ab-foot{border-top:1px solid var(--border);padding-top:12px;font-size:11.5px;color:var(--text-3);display:flex;align-items:center;gap:8px}
+.bl-ab-foot img{width:16px;height:16px;border-radius:3px;image-rendering:pixelated}
+.bl-ab{animation:blFade .2s ease}
+.bl-ab-card{animation:blRise .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes blFade{from{opacity:0}}
+@keyframes blRise{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion: reduce){.bl-ab,.bl-ab-card{animation:none}}
+
+.bl-bar{flex:0 0 auto;height:28px;display:flex;align-items:center;gap:14px;padding:0 16px;border-top:1px solid var(--border);background:var(--bg);color:var(--text-3);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px;white-space:nowrap;overflow:hidden}
 </style>
 </head>
 <body>
@@ -363,6 +397,15 @@ select.btn option{background:var(--card);color:var(--text)}
   </section>
 </main>
 
+    <footer class="bl-bar">
+      <span id="blBarInfo">—</span>
+      <span>数据 Mojang/bedrock-samples</span>
+      <button class="bl-author" id="btnAboutCard" type="button" title="关于这个项目 · 汉西 Hancy">
+        <img src="avatar.png" alt="汉西的 Minecraft 皮肤头像" width="16" height="16">
+        <span>汉西 · Hancy</span>
+      </button>
+    </footer>
+
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="bd" data-close></div>
   <div class="pn">
@@ -385,7 +428,7 @@ const GEO_SAMPLES = [{"key":"armor_stand","label":"盔甲架 · 经典人形","f
 
 /* ============ 常量 / 工具 ============ */
 const LS_THEME = 'bedrock-geo-lab.theme';
-const BUILD = '11-30 14:28';
+const BUILD = '11-30 21:40';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1236,6 +1279,53 @@ function boot() {
   window.addEventListener('resize', () => drawUV());
 }
 boot();
+
+/* ===== 统一 chrome：关于弹层 ===== */
+(function () {
+  var CFG = {"title":"Bedrock Geo Lab","button":"#btnAboutCard","build":"typeof BUILD !== 'undefined' ? BUILD : ''","scope":"194 个 .geo.json · 217 个模型 · 11 类结构检查","body":"<p>把 Mojang <code>bedrock-samples</code> 里的 <b>.geo.json</b> 拆开看：骨骼层级、pivot / rotation、立方体与 UV，<b>结构图上点一下</b>就能看到对应骨骼，点位名字直接列在树上。</p><p>检查项：重名骨骼 · parent 指向不存在 · 层级成环 · 空骨骼 · 缺 pivot · 立方体尺寸异常 · UV 超出贴图 · 缺贴图尺寸。</p>"};
+  function buildText() {
+    try { var v = (new Function('return (' + CFG.build + ')'))(); return String(v || '').trim() || '—'; } catch (e) { return '—'; }
+  }
+  function build() {
+    var el = document.createElement('div');
+    el.className = 'bl-ab';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.innerHTML =
+      '<div class="bl-ab-card">' +
+        '<h3>关于 ' + CFG.title + '<button class="bl-ab-close" type="button">关闭</button></h3>' +
+        '<div class="bl-ab-me"><img class="face" src="avatar.png" alt="汉西的 Minecraft 皮肤头像" width="40" height="40">' +
+          '<div><b>汉西 · Hancy</b>' +
+          '<a class="bl-ab-bili" href="https://space.bilibili.com/326409387" target="_blank" rel="noopener"><img src="bili.png" alt="" width="14" height="14">哔哩哔哩 @小汉西</a></div></div>' +
+        CFG.body +
+        '<dl class="bl-ab-kv">' +
+          '<dt>上游</dt><dd>Mojang 官方 <code>bedrock-samples</code> 的每个 release</dd>' +
+          '<dt>范围</dt><dd>' + CFG.scope + '</dd>' +
+          '<dt>构建</dt><dd>' + buildText() + '</dd>' +
+        '</dl>' +
+        '<div class="bl-ab-links">' +
+          '<a href="https://hanxi507-coder.github.io/bedrock-suite/" target="_blank" rel="noopener">四合一入口</a>' +
+          '<a href="https://github.com/hanxi507-coder/bedrock-suite" target="_blank" rel="noopener">GitHub 仓库</a>' +
+        '</div>' +
+        '<div class="bl-ab-foot"><img src="avatar.png" alt="" width="16" height="16">© 2026 汉西 Hancy · 与 AI 协作完成 · vibe coding</div>' +
+      '</div>';
+    document.body.appendChild(el);
+    function close() { if (el.parentNode) el.parentNode.removeChild(el); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    el.addEventListener('click', function (e) { if (e.target === el) close(); });
+    el.querySelector('.bl-ab-close').addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+  }
+  var lbl = document.querySelector('#fileLabel'), info = document.querySelector('#blBarInfo');
+  if (lbl && info && window.MutationObserver) {
+    var sync = function () { var t = (lbl.textContent || '').trim(); if (t && t !== info.textContent) info.textContent = t; };
+    new MutationObserver(sync).observe(lbl, { childList: true, characterData: true, subtree: true });
+    sync();
+  }
+  var btn = document.querySelector(CFG.button);
+  if (btn) btn.addEventListener('click', build);
+})();
+
 </script>
 </body>
 </html>
