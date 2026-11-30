@@ -1271,6 +1271,9 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent
 .mtx col.c-ch  { width: var(--chw, 136px); }
 /* 尾巴列：只有它没定宽，容器比表格宽时余量全给它 —— 真实列宽和表格外框都不会因收起而变 */
 .mtx col.c-pad { width: auto; }
+.mtx.sparse { width: auto; }
+.mtx.sparse td.cpad,
+.mtx.sparse th.cpad { display: none; }
 .mtx td.cpad {
   padding: 0;
   border: 0;
@@ -3114,6 +3117,7 @@ function render() {
   /* 最终值行：只跟顺序有关，不代入时间 */
   const sum = state.sumHidden ? '' : sumRowHTML(cols, computeFinal());
 
+  const sparse = cols.length <= 6;
   const colgroup = '<colgroup><col class="c-lbl">' + cols.map(() => '<col class="c-ch">').join('') + '<col class="c-pad"></colgroup>';
   host.innerHTML = '<table class="mtx" aria-label="动画叠加矩阵：行是动画（上面的先算），列是骨骼与通道">' + colgroup + '<thead><tr>'
     + head1 + '<th class="cpad" rowspan="2" aria-hidden="true"></th></tr><tr>' + head2 + '</tr></thead><tbody>' + body + sum + '</tbody></table>'
@@ -3122,6 +3126,7 @@ function render() {
         + '<span class="sumfold">' + ic('chevronsUp') + '</span>最终值 · 已收起，点这里展开</button>'
       : '');
   host.firstChild.classList.toggle('col-collapsed', !!state.colCollapsed);
+  host.firstChild.classList.toggle('sparse', sparse);
   host.style.setProperty('--ncol', cols.length);
   state.allBones = allBones;
   renderColbar(allBones);

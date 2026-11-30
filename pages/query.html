@@ -106,6 +106,15 @@ select.btn{cursor:pointer;padding-right:6px}
 .splitter{position:absolute;top:0;height:100%;width:11px;margin-left:-5px;z-index:9;cursor:col-resize;touch-action:none;background:transparent}
 .splitter::after{content:"";position:absolute;top:0;bottom:0;left:5px;width:1px;background:transparent;transition:background .12s}
 .splitter:hover::after,.splitter.on::after{background:var(--accent)}
+/* splitter（可拖动分栏）：三站统一 */
+.splitter{position:absolute;top:0;height:100%;width:11px;margin-left:-5px;z-index:9;cursor:col-resize;touch-action:none;background:transparent}
+.splitter::after{content:"";position:absolute;top:0;bottom:0;left:5px;width:1px;background:transparent;transition:background .12s}
+.splitter:hover::after,.splitter.on::after{background:var(--accent)}
+body.colresizing{cursor:col-resize;user-select:none}
+body.colresizing .splitter::after{background:var(--accent)}
+.splitter[data-edge="l"]{left:var(--wL)}
+.splitter[data-edge="r"]{left:calc(100% - var(--wR))}
+@media (max-width:980px){.splitter{display:none}}
 body.colresizing{cursor:col-resize;user-select:none}
 body.colresizing .splitter::after{background:var(--accent)}
 .pane-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2)}
@@ -1877,7 +1886,7 @@ function renderStats() {
 function render() {
   renderList(); renderDetail(); renderStats();
   const st = A.stats[state.ver] || { anims: 0, files: 0 };
-  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 11-30 21:36</span>`;
+  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 11-30 23:05</span>`;
 }
 
 /* ---------- 版本下拉 ---------- */
@@ -2175,7 +2184,7 @@ function openAbout() {
     + '<div class="ab-kv"><b>上游</b><span>Mojang 官方 <a class="link" href="https://github.com/Mojang/bedrock-samples" target="_blank" rel="noopener">bedrock-samples</a> 的每个 release</span>'
     + '<b>范围</b><span>13 个正式版 · 532 个动画文件 · 5654 条「动画 × 版本」记录（内容去重后 520 份）</span>'
     + '<b>处理</b><span>剔除注释与尾逗号后重新解析；同一份内容只存一次，用前 10 位 sha1 索引</span>'
-    + '<b>构建</b><span>11-30 21:36</span></div>'
+    + '<b>构建</b><span>11-30 23:05</span></div>'
     + '<div class="ab-sec">实现</div>'
     + '<p class="ab-p">单文件 HTML，除可选的 KaTeX 排版外不依赖任何外部库。内置 Molang 词法与语法分析，表达式以 MathML 渲染（可切 LaTeX / 原文），并按「通道 → 变量 → 轴」给出可改性标记。</p>'
     + '<div class="ab-links"><a class="btn" href="https://hanxi507-coder.github.io/bedrock-anim-query/" target="_blank" rel="noopener">线上版本</a><a class="btn" href="https://github.com/hanxi507-coder/bedrock-anim-query" target="_blank" rel="noopener">GitHub 仓库</a></div>'
@@ -2230,9 +2239,8 @@ function layoutSplitters() {
   document.body.classList.remove('colresizing');
   const wl = parseInt(getComputedStyle(wrap).getPropertyValue('--wL') || '320', 10) || 320;
   const wr = parseInt(getComputedStyle(wrap).getPropertyValue('--wR') || '360', 10) || 360;
-  wrap.querySelectorAll('.splitter').forEach((el, i) => {
-    el.style.left = i === 0 ? wl + 'px' : (wrap.clientWidth - wr) + 'px';
-  });
+  // 位置交给 CSS（left:var(--wL) / calc(100% - var(--wR))），zoom 下天然对齐
+  void wl; void wr;
 }
 
 function initSplitters() {

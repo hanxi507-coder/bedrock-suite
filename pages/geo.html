@@ -62,7 +62,7 @@ select.btn option{background:var(--card);color:var(--text)}
 
 /* ---------- 布局 ---------- */
 .wrap{
-  display:grid;grid-template-columns:300px minmax(0,1fr) 340px;
+  display:grid;grid-template-columns:var(--wL,300px) minmax(0,1fr) var(--wR,340px);
   gap:0;height:calc(100vh - 57px - 28px);min-height:0;
 }
 .pane{display:flex;flex-direction:column;min-height:0;min-width:0}
@@ -277,6 +277,15 @@ select.btn option{background:var(--card);color:var(--text)}
 @media (prefers-reduced-motion: reduce){.bl-ab,.bl-ab-card{animation:none}}
 
 .bl-bar{flex:0 0 auto;height:28px;display:flex;align-items:center;gap:14px;padding:0 16px;border-top:1px solid var(--border);background:var(--bg);color:var(--text-3);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11.5px;white-space:nowrap;overflow:hidden}
+/* splitter（可拖动分栏）：三站统一 */
+.splitter{position:absolute;top:0;height:100%;width:11px;margin-left:-5px;z-index:9;cursor:col-resize;touch-action:none;background:transparent}
+.splitter::after{content:"";position:absolute;top:0;bottom:0;left:5px;width:1px;background:transparent;transition:background .12s}
+.splitter:hover::after,.splitter.on::after{background:var(--accent)}
+body.colresizing{cursor:col-resize;user-select:none}
+body.colresizing .splitter::after{background:var(--accent)}
+.splitter[data-edge="l"]{left:var(--wL)}
+.splitter[data-edge="r"]{left:calc(100% - var(--wR))}
+@media (max-width:980px){.splitter{display:none}}
 </style>
 </head>
 <body>
@@ -428,7 +437,7 @@ const GEO_SAMPLES = [{"key":"armor_stand","label":"盔甲架 · 经典人形","f
 
 /* ============ 常量 / 工具 ============ */
 const LS_THEME = 'bedrock-geo-lab.theme';
-const BUILD = '11-30 22:55';
+const BUILD = '11-30 23:05';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1326,6 +1335,66 @@ boot();
   if (btn) btn.addEventListener('click', build);
 })();
 
+/* splitter（可拖动分栏）：三站统一 */
+(function () {
+  var KEY = 'bedrock-geo-lab.cols', DEF = { l: 300, r: 340 };
+  var wrap = document.querySelector('.wrap');
+  if (!wrap) return;
+  function read() {
+    var o = {};
+    try { o = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { o = {}; }
+    return { l: parseInt(o.l, 10) || DEF.l, r: parseInt(o.r, 10) || DEF.r };
+  }
+  function apply(v) {
+    wrap.style.setProperty('--wL', v.l + 'px');
+    wrap.style.setProperty('--wR', v.r + 'px');
+    
+  }
+  function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
+  apply(read());
+  if (wrap.querySelector('.splitter')) return;
+  function mk(edge) {
+    var sp = document.createElement('div');
+    sp.className = 'splitter';
+    sp.dataset.edge = edge;
+    sp.title = '拖动调整宽度（双击复位）';
+    wrap.appendChild(sp);
+    var dragging = false;
+    sp.addEventListener('pointerdown', function (ev) {
+      if (window.matchMedia('(max-width:980px)').matches) return;
+      ev.preventDefault();
+      dragging = true;
+      sp.classList.add('on');
+      document.body.classList.add('colresizing');
+      try { sp.setPointerCapture(ev.pointerId); } catch (e) {}
+      var cur = read(), total = wrap.clientWidth;
+      var base = edge === 'l' ? cur.l : cur.r, start = ev.clientX;
+      var move = function (e) {
+        var d = e.clientX - start;
+        var v = edge === 'l' ? base + d : base - d;
+        v = Math.max(220, Math.min(Math.round(total * 0.5), v));
+        cur[edge] = v;
+        apply(cur);
+      };
+      var up = function () {
+        if (!dragging) return;
+        dragging = false;
+        sp.classList.remove('on');
+        document.body.classList.remove('colresizing');
+        save(cur);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+    sp.addEventListener('dblclick', function () {
+      var d = { l: DEF.l, r: DEF.r };
+      apply(d); save(d);
+    });
+  }
+  mk('l'); mk('r');
+})();
 </script>
 </body>
 </html>
