@@ -1751,6 +1751,13 @@ body.dragging .mtx tbody th.rowh:focus-visible { outline: none; }
 }
 
 
+.ab-kv{display:grid;grid-template-columns:64px 1fr;gap:6px 12px;margin:14px 0 0;font-size:12px;line-height:1.7}
+.ab-kv dt{color:var(--text-3)}
+.ab-kv dd{margin:0;color:var(--text-2)}
+.ab-kv code,.ab-kv dd code{font-family:var(--mono);font-size:11.5px;background:var(--bg-2);border:1px solid var(--border);border-radius:4px;padding:1px 5px}
+.ab-links{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.ab-lk{display:inline-flex;align-items:center;font-size:12px;padding:5px 10px;border:1px solid var(--border);border-radius:999px;color:var(--text-2);text-decoration:none;transition:color .15s,border-color .15s,background .15s}
+.ab-lk:hover{color:var(--text);border-color:var(--accent);background:var(--bg-2)}
 </style>
 </head>
 <body>
@@ -1915,7 +1922,7 @@ const ic = n => ICON[n] || '';
 
 /* ---------------- 主题（跟随系统，可手动切换） ---------------- */
 const THEME_KEY = 'bedrock-anim-lab.theme';
-const BUILD = '11-28 03:22';
+const BUILD = '11-30 21:51';
 const LS_KEY = 'bedrock-anim-lab.v4';
 /* 触屏只能从行首那一列起手（单元格区域留给横向滑动）；鼠标在整行任意位置都能拖 */
 const TOUCH_ONLY = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
@@ -4227,11 +4234,18 @@ function openAbout() {
     + '<svg class="icon" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14.5V19a1.5 1.5 0 01-1.5 1.5H5A1.5 1.5 0 013.5 19V7.5A1.5 1.5 0 015 6h4.5"></path></svg>'
     + '</a></div>'
     + '</div>'
-    + '<p>本项目由汉西发起并主持，以 <b>vibe coding</b> 的方式与 AI 协作完成。'
-    + '产品定位、交互细节与全部取舍由其本人决定，实现由 AI 协助产出。</p>'
-    + '<p>头像分别取自其 Minecraft 皮肤与哔哩哔哩个人主页。</p>'
-    + '<p class="src">动画示例逐字引自 <code>bedrock-samples v1.26.50.4</code>，未作改写。</p>'
-    + '<p class="src">构建 ' + BUILD + '</p>';
+    + '<p>把多段 bedrock 动画叠在一起看结果：<b>position / rotation</b> 逐通道相加、<b>scale</b> 逐通道相乘；'
+    + '拖动卡片顺序即时改变 <code>this</code> 读到什么、<code>override</code> 从哪里切断，右侧列出每根骨骼每一帧的最终值。</p>'
+    + '<p>所有通道都能点开看原文与代入值；动画可以导入自己的 <code>.animation.json</code>，也可以直接粘贴。</p>'
+    + '<dl class="ab-kv">'
+    + '<dt>上游</dt><dd>Mojang 官方 <code>bedrock-samples</code></dd>'
+    + '<dt>范围</dt><dd>示例逐字引自 <code>v1.26.50.4</code>：5 段动画 · 7 根骨骼 · 12 个通道</dd>'
+    + '<dt>构建</dt><dd>' + BUILD + '</dd>'
+    + '</dl>'
+    + '<div class="ab-links">'
+    + '<a class="ab-lk" href="https://hanxi507-coder.github.io/bedrock-suite/" target="_blank" rel="noopener">四合一入口</a>'
+    + '<a class="ab-lk" href="https://github.com/hanxi507-coder/bedrock-suite" target="_blank" rel="noopener">GitHub 仓库</a>'
+    + '</div>';
   openModal('关于', body, '<span class="src">© 2026 汉西 Hancy</span><button class="btn" data-close="1">关闭</button>');
 }
 

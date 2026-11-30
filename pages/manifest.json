@@ -6,8 +6,8 @@
     "page": "pages/anim.html",
     "title": "Bedrock Animation Stack · 5 个动画",
     "built": "",
-    "bytes": 179797,
-    "sha": "18764294"
+    "bytes": 181097,
+    "sha": "af21ca9e"
   },
   {
     "key": "geo",
@@ -36,7 +36,7 @@
     "page": "pages/ctrl.html",
     "title": "Bedrock Animation Controller Lab · 基岩版动画控制器可视化",
     "built": "",
-    "bytes": 218482,
-    "sha": "7b127648"
+    "bytes": 218508,
+    "sha": "d9718d33"
   }
 ]
