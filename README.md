@@ -11,6 +11,9 @@
 
 整合外壳自己跑在 **8770**：`http://127.0.0.1:8770/`
 
+**线上版本：<https://hanxi507-coder.github.io/bedrock-suite/>**（GitHub Pages，`main` 分支根目录直出）。
+线上把同一份 `pages/*.html` 直接内嵌，四个模块显示为「内置」；本地跑时「关于」里给的是上面那四个独立端口。
+
 ## 为什么不合成一个页面
 
 四个站点各自带一整套 CSS 变量、同名 ID（`#list`、`#tree`、`#stage`…）和同名全局函数（`render`、`boot`…），合并就要重写命名空间；`动画查询` 单个产物已经 900 KB+，全塞进一个文件既难维护也拖慢首屏。所以这里做的是**同源 iframe 外壳**：
@@ -34,6 +37,19 @@ bedrock-suite/
 ```
 
 `pages/*.html` 是**产物**，不要手改；要改就去源站改 `app.src.html` 再重新同步。
+
+## 部署到 GitHub Pages
+
+```
+cd D:\scripts\bedrock-suite
+node sync.js            # 先同步四个源站的最新构建产物
+git add -A && git commit -m "chore: 同步构建产物"
+git push origin main    # Pages 会在 30 秒左右重建
+```
+
+Pages 设置：`Settings → Pages → Build and deployment` 选 **Deploy from a branch**，分支 `main`、目录 `/ (root)`。
+本仓库已按此配置，访问 <https://hanxi507-coder.github.io/bedrock-suite/>。
+外壳全部资源走相对路径（`pages/…`），所以放在 `/<repo>/` 子目录下也能正常工作。
 
 ## 用法
 
