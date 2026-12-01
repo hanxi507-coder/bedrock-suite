@@ -496,10 +496,13 @@ function suiteBarLeftHTML() {
     '</span>';
 }
 const SUITE_CSS = '#btnUi,.ui-pop,#btnTheme,#btnAbout,.st-author,.author,.bl-author{display:none!important}' +
-  '.brand .mark{background:#fff!important;border:1px solid rgba(0,0,0,.16)!important;box-shadow:0 1px 3px rgba(0,0,0,.22)!important}' +
-  '.brand .mark>svg{display:none!important}' +
-  '.brand .mark img.suite-mark{width:22px;height:22px;display:block;image-rendering:-webkit-optimize-contrast}' +
-  '.suite-bar,.suite-bar-l{display:flex;align-items:center;gap:6px;flex:0 0 auto}' +
+  '.brand .mark,.brand .logo{background:transparent!important;border:0!important;box-shadow:none!important}' +
+  '[data-theme="light"] .brand .mark,[data-theme="light"] .brand .logo{background:#fff!important;border:1px solid rgba(0,0,0,.16)!important;box-shadow:0 1px 3px rgba(0,0,0,.22)!important}' +
+  '.brand .mark svg,.brand .logo svg{display:none!important}' +
+  '.brand .mark .suite-mark-chip{display:grid;place-items:center}' +
+  '.brand img.suite-mark{width:22px;height:22px;display:block;image-rendering:-webkit-optimize-contrast}' +
+  '[data-theme="dark"] .brand img.suite-mark{width:26px;height:26px}' +
+    '.suite-bar,.suite-bar-l{display:flex;align-items:center;gap:6px;flex:0 0 auto}' +
   '.suite-bar .suite-author{padding-left:6px;gap:7px}' +
   '.suite-bar .suite-author img{width:16px;height:16px;border-radius:4px;image-rendering:pixelated;box-shadow:0 0 0 1px var(--border)}' +
   '.suite-bar{margin-left:10px;padding-left:10px;border-left:1px solid var(--border,#27272A)}' +
@@ -523,11 +526,19 @@ function mountSuite(d) {
       nav.insertBefore(left.content.firstElementChild, nav.firstChild);
       nav.insertAdjacentHTML('beforeend', suiteBarHTML());
     }
-    const mk = d.querySelector('.brand .mark');
-    if (mk && !mk.querySelector('img.suite-mark')) {
+    const brand = d.querySelector('.brand');
+    const mk = d.querySelector('.brand .mark, .brand .logo');
+    const host = mk || brand;
+    if (host && !d.querySelector('img.suite-mark')) {
+      if (!mk) {
+        const chip = d.createElement('span');
+        chip.className = 'mark';
+        chip.setAttribute('aria-hidden', 'true');
+        brand.insertBefore(chip, brand.firstChild);
+      }
       const im = d.createElement('img');
       im.className = 'suite-mark'; im.alt = ''; im.src = '../icons/icon-64.png';
-      mk.appendChild(im);
+      (mk || host.firstChild).appendChild(im);
     }
     if (false) {
     }
