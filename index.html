@@ -7,6 +7,8 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="icon" type="image/svg+xml" href="icons/favicon-light.svg" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/svg+xml" href="icons/favicon-dark.svg" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#09090B">
 <title>Bedrock Labs · 四个工具整合成一个入口</title>
@@ -500,6 +502,9 @@ const SUITE_CSS = '#btnUi,.ui-pop,#btnTheme,#btnAbout,.st-author,.author,.bl-aut
   '[data-theme="light"] .brand .mark,[data-theme="light"] .brand .logo{background:#fff!important;border:1px solid rgba(0,0,0,.16)!important;box-shadow:0 1px 3px rgba(0,0,0,.22)!important;width:32px;height:32px}' +
   '.brand .mark svg,.brand .logo svg{display:none!important}' +
   '.brand .mark .suite-mark-chip{display:grid;place-items:center}' +
+  '.brand img.suite-mark.is-light{display:none!important}' +
+  '[data-theme="light"] .brand img.suite-mark{display:none!important}' +
+  '[data-theme="light"] .brand img.suite-mark.is-light{display:block!important}' +
   '.brand img.suite-mark{width:26px;height:26px;display:block;image-rendering:-webkit-optimize-contrast}' +
   '/* 两套主题统一 26px（小尺寸图标已加粗描边）*/' +
     '.suite-bar,.suite-bar-l{display:flex;align-items:center;gap:6px;flex:0 0 auto}' +
@@ -536,9 +541,9 @@ function mountSuite(d) {
         chip.setAttribute('aria-hidden', 'true');
         brand.insertBefore(chip, brand.firstChild);
       }
-      const im = d.createElement('img');
-      im.className = 'suite-mark'; im.alt = ''; im.src = '../icons/icon-64.png';
-      (mk || host.firstChild).appendChild(im);
+      const mkImg = (src, extra) => { const i2 = d.createElement('img'); i2.className = 'suite-mark' + (extra ? ' ' + extra : ''); i2.alt = ''; i2.src = src; (mk || host.firstChild).appendChild(i2); return i2; };
+      mkImg('../icons/icon-nav.png');
+      mkImg('../icons/icon-nav-light.png', 'is-light');
     }
     if (false) {
     }
