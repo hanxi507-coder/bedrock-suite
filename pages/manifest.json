@@ -6,8 +6,8 @@
     "page": "pages/anim.html",
     "title": "Bedrock Animation Stack · 5 个动画",
     "built": "",
-    "bytes": 181099,
-    "sha": "fee02c2c"
+    "bytes": 181433,
+    "sha": "4d50aaf2"
   },
   {
     "key": "geo",
@@ -16,8 +16,8 @@
     "page": "pages/geo.html",
     "title": "Bedrock Geo Lab · .geo.json 结构与检查",
     "built": "",
-    "bytes": 97245,
-    "sha": "d2de39c1"
+    "bytes": 97579,
+    "sha": "76ff2708"
   },
   {
     "key": "query",
@@ -26,8 +26,8 @@
     "page": "pages/query.html",
     "title": "Bedrock Animation Query · 按骨骼查动画",
     "built": "11-30 23:05",
-    "bytes": 944304,
-    "sha": "17592f62"
+    "bytes": 944638,
+    "sha": "b7ac5ef7"
   },
   {
     "key": "ctrl",
@@ -36,7 +36,7 @@
     "page": "pages/ctrl.html",
     "title": "Bedrock Animation Controller Lab · 基岩版动画控制器可视化",
     "built": "",
-    "bytes": 219271,
-    "sha": "6d5fdb3c"
+    "bytes": 219605,
+    "sha": "658bf9cc"
   }
 ]

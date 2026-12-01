@@ -5,6 +5,22 @@
      SUITE_SRC=/path/to/sites node sync.js
    只复制构建产物 index.html 与它运行时需要的图片，不改源文件。 */
 const fs = require('fs');
+
+/* 同步进来的页面位于 pages/ 下，图标与 manifest 都在仓库根，故用 ../ 前缀。 */
+const SUITE_ICON_TAGS = [
+  '<link rel="icon" href="../icons/favicon.ico" sizes="any">',
+  '<link rel="icon" type="image/png" sizes="32x32" href="../icons/icon-32.png">',
+  '<link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">',
+  '<link rel="apple-touch-icon" sizes="180x180" href="../icons/icon-180.png">',
+  '<meta name="theme-color" content="#09090B">',
+].join('\n');
+
+function withIcons(html) {
+  if (/rel="icon"/.test(html)) return html;
+  const m = html.match(/<meta charset="[^"]*">/i);
+  if (m) return html.replace(m[0], m[0] + '\n' + SUITE_ICON_TAGS);
+  return html.replace(/<head([^>]*)>/i, '<head$1>\n' + SUITE_ICON_TAGS);
+}
 const path = require('path');
 const crypto = require('crypto');
 
@@ -35,20 +51,21 @@ for (const site of SITES) {
   }
   const buf = fs.readFileSync(src);
   const dest = path.join(OUT, site.key + '.html');
-  fs.writeFileSync(dest, buf);
+  const outBuf = Buffer.from(withIcons(buf.toString('utf8')), 'utf8');
+  fs.writeFileSync(dest, outBuf);
 
   const text = buf.toString('utf8');
   const title = (text.match(/<title>([^<]*)<\/title>/) || [, ''])[1];
   // 状态栏里的构建戳，例如 “构建 11-30 14:28”
   const built = (text.match(/构建\s*(\d{2}-\d{2}\s+\d{2}:\d{2})/) || [, ''])[1];
-  const sha = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 8);
+  const sha = crypto.createHash('sha1').update(outBuf).digest('hex').slice(0, 8);
 
   manifest.push({
     key: site.key, label: site.label, desc: site.desc,
     page: 'pages/' + site.key + '.html',
-    title, built, bytes: buf.length, sha,
+    title, built, bytes: outBuf.length, sha,
   });
-  console.log(`ok    ${site.key.padEnd(5)} ${(buf.length / 1024).toFixed(0).padStart(4)} KB  ${(built || '-').padEnd(12)} ${sha}  ${title}`);
+  console.log(`ok    ${site.key.padEnd(5)} ${(outBuf.length / 1024).toFixed(0).padStart(4)} KB  ${(built || '-').padEnd(12)} ${sha}  ${title}`);
 }
 
 // 供外壳的「关于」读取（可选）
