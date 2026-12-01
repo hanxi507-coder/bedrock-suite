@@ -1,4 +1,14 @@
-# Bedrock Labs · 四个工具整合成一个入口
+<p align="center">
+  <img src="icons/icon-128.png" width="84" height="84" alt="Bedrock Labs">
+</p>
+
+<h1 align="center">Bedrock Labs · 四个工具整合成一个入口</h1>
+
+<p align="center">
+  <a href="https://hanxi507-coder.github.io/bedrock-suite/"><img alt="online" src="https://img.shields.io/badge/online-GitHub%20Pages-6366F1"></a>
+  <img alt="minecraft" src="https://img.shields.io/badge/Minecraft-Bedrock-34D399">
+  <img alt="single file" src="https://img.shields.io/badge/%E5%8D%95%E6%96%87%E4%BB%B6-%E6%97%A0%E5%A4%96%E9%83%A8%E4%BE%9D%E8%B5%96-F59E0B">
+</p>
 
 把四个原本各自独立的单文件工具放进同一个入口，共用一套主题与界面缩放；每个模块仍跑在自己的 iframe 里，切走不销毁，切回来还是原来的状态。
 
