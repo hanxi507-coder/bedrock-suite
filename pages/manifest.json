@@ -25,9 +25,9 @@
     "desc": "按骨骼 / 动画名 / Molang 查谁写了它",
     "page": "pages/query.html",
     "title": "Bedrock Animation Query · 按骨骼查动画",
-    "built": "11-30 23:05",
-    "bytes": 944858,
-    "sha": "10cbd52c"
+    "built": "12-02 13:52",
+    "bytes": 945819,
+    "sha": "cc5b0964"
   },
   {
     "key": "ctrl",

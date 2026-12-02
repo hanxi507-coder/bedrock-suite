@@ -90,7 +90,7 @@ select.btn{cursor:pointer;padding-right:6px}
 .lbl-ver{font-size:11px;color:var(--text3);white-space:nowrap}
 
 /* layout */
-.wrap{position:relative;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:var(--wL,320px) minmax(0,1fr) var(--wR,360px)}
+.wrap{position:relative;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,var(--wL,320px)) minmax(0,1fr) minmax(0,var(--wR,360px))}
 .pane{min-width:0;min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--border)}
 .pane:last-child{border-right:0}
 
@@ -297,7 +297,7 @@ mark{background:color-mix(in srgb,var(--accent) 28%,transparent);color:inherit;b
 .vpop-note{width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);font-size:11px;color:var(--text3);line-height:1.6}
 
 @media (max-width:1180px){
-  .wrap{grid-template-columns:280px minmax(0,1fr) 320px}
+  /* 两翼宽度交给 fitCols() 统一裁剪：窄窗口或大缩放时按比例让位，避免中栏被挤没 */
 }
 @media (max-width:980px){
   body{overflow:auto}
@@ -1893,7 +1893,7 @@ function renderStats() {
 function render() {
   renderList(); renderDetail(); renderStats();
   const st = A.stats[state.ver] || { anims: 0, files: 0 };
-  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 11-30 23:05</span>`;
+  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 12-02 13:52</span>`;
 }
 
 /* ---------- 版本下拉 ---------- */
@@ -1982,12 +1982,31 @@ function clampUi(v) {
 }
 let UI_CUR = 100;
 let UI_BASE = { l: 320, r: 360 };
-function syncUiCols() {
+const MIN_MID = 260;
+function fitCols() {
   const wrap = document.querySelector('.wrap');
-  if (!wrap) return;
+  if (!wrap) return null;
+  const avail = wrap.clientWidth || 0;
   const f = 100 / UI_CUR;
-  wrap.style.setProperty('--wL', Math.round(UI_BASE.l * f) + 'px');
-  wrap.style.setProperty('--wR', Math.round(UI_BASE.r * f) + 'px');
+  let l = Math.max(140, Math.round(UI_BASE.l * f));
+  let r = Math.max(140, Math.round(UI_BASE.r * f));
+  const cap = avail - MIN_MID;
+  if (avail > 0 && l + r > cap) {
+    const k = Math.max(0.05, cap / (l + r));
+    l = Math.round(l * k);
+    r = Math.round(r * k);
+    let over = l + r - cap;
+    if (over > 0) {
+      if (l >= r) { const d = Math.min(over, l - 120); l -= Math.max(0, d); over -= Math.max(0, d); }
+      if (over > 0) { const d = Math.min(over, r - 120); r -= Math.max(0, d); }
+    }
+  }
+  wrap.style.setProperty('--wL', l + 'px');
+  wrap.style.setProperty('--wR', r + 'px');
+  return { l: l, r: r, avail: avail };
+}
+function syncUiCols() {
+  fitCols();
   if (typeof layoutSplitters === 'function') layoutSplitters();
 }
 function applyUi(pct) {
@@ -2191,7 +2210,7 @@ function openAbout() {
     + '<div class="ab-kv"><b>上游</b><span>Mojang 官方 <a class="link" href="https://github.com/Mojang/bedrock-samples" target="_blank" rel="noopener">bedrock-samples</a> 的每个 release</span>'
     + '<b>范围</b><span>13 个正式版 · 532 个动画文件 · 5654 条「动画 × 版本」记录（内容去重后 520 份）</span>'
     + '<b>处理</b><span>剔除注释与尾逗号后重新解析；同一份内容只存一次，用前 10 位 sha1 索引</span>'
-    + '<b>构建</b><span>11-30 23:05</span></div>'
+    + '<b>构建</b><span>12-02 13:52</span></div>'
     + '<div class="ab-sec">实现</div>'
     + '<p class="ab-p">单文件 HTML，除可选的 KaTeX 排版外不依赖任何外部库。内置 Molang 词法与语法分析，表达式以 MathML 渲染（可切 LaTeX / 原文），并按「通道 → 变量 → 轴」给出可改性标记。</p>'
     + '<div class="ab-links"><a class="btn" href="https://hanxi507-coder.github.io/bedrock-anim-query/" target="_blank" rel="noopener">线上版本</a><a class="btn" href="https://github.com/hanxi507-coder/bedrock-anim-query" target="_blank" rel="noopener">GitHub 仓库</a></div>'
@@ -2246,8 +2265,10 @@ function layoutSplitters() {
   document.body.classList.remove('colresizing');
   const wl = parseInt(getComputedStyle(wrap).getPropertyValue('--wL') || '320', 10) || 320;
   const wr = parseInt(getComputedStyle(wrap).getPropertyValue('--wR') || '360', 10) || 360;
-  // 位置交给 CSS（left:var(--wL) / calc(100% - var(--wR))），zoom 下天然对齐
+  // 位置交给 CSS（left:var(--wL) / calc(100% - var(--wR))），zoom 下天然对齐；
+  // 但窗口变窄 / 界面放大时两翼可能把中栏挤没，这里统一做一次裁剪
   void wl; void wr;
+  if (typeof fitCols === 'function') fitCols();
 }
 
 function initSplitters() {
@@ -2271,10 +2292,12 @@ function initSplitters() {
       document.body.classList.add('colresizing');
       const move = (e) => {
         const d = e.clientX - startX;
+        const f = 100 / UI_CUR;
+        const other = Math.round((edge === 'l' ? UI_BASE.r : UI_BASE.l) * f);
+        const cap = Math.max(160, total - other - MIN_MID);
         let v = edge === 'l' ? base + d : base - d;
-        v = Math.max(220, Math.min(Math.round(total * 0.5), v));
+        v = Math.max(160, Math.min(Math.round(cap), v));
         wrap.style.setProperty(edge === 'l' ? '--wL' : '--wR', v + 'px');
-        layoutSplitters();
       };
       const up = () => {
         el.classList.remove('on');
