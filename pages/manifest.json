@@ -16,8 +16,8 @@
     "page": "pages/geo.html",
     "title": "Bedrock Geo Lab · .geo.json 结构与检查",
     "built": "",
-    "bytes": 97799,
-    "sha": "a1739f8c"
+    "bytes": 98590,
+    "sha": "185f3f54"
   },
   {
     "key": "query",
@@ -36,7 +36,7 @@
     "page": "pages/ctrl.html",
     "title": "Bedrock Animation Controller Lab · 基岩版动画控制器可视化",
     "built": "",
-    "bytes": 219825,
-    "sha": "9c188d09"
+    "bytes": 220595,
+    "sha": "af4ee3ed"
   }
 ]
