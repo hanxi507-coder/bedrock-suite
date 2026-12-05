@@ -2407,106 +2407,56 @@ const SAMPLE_GROUPS = [
   {
   id: 'fmbe-full',
   title: 'FMBE 完整版 · wiki.fmbe',
-  note: '按 wiki 的 7 条 playanimation 原样搬：每行一条 slot，顺序就是命令顺序。第 1 条把 v.xpos…v.zscale 补默认值并算出 4×4 旋转矩阵 v.F.r0…r8 / 缩放 v.F.sx,sy,sz；后面几条直接读这个矩阵，所以它们要按顺序叠在一起才有意义。变量全部按条私有，互不覆盖。',
+  note: '按 wiki 的 7 条 playanimation 顺序排；工具只负责把这几段动画按顺序叠起来，表达式细节不在这里复现。',
   slots: [
     {
       id: 'fmbe-l1',
       anim: 'animation.player.sleeping',
-      label: '① 矩阵初始化',
-      note: 'slot controller.animation.fox.move · 位置/旋转/缩放补默认值，算 v.F.sx,sy,sz 与 r0…r8',
-      expr: [
-        'v.xpos = v.xpos ?? 0',
-        'v.ypos = v.ypos ?? 0',
-        'v.zpos = v.zpos ?? 0',
-        'v.xrot = v.xrot ?? 0',
-        'v.yrot = v.yrot ?? 0',
-        'v.zrot = v.zrot ?? 0',
-        'v.scale = v.scale ?? 1',
-        'v.xscale = v.xscale ?? 1',
-        'v.yscale = v.yscale ?? 1',
-        'v.zscale = v.zscale ?? 1',
-        'v.xbasepos = v.xbasepos ?? 0',
-        'v.ybasepos = v.ybasepos ?? 0',
-        'v.zbasepos = v.zbasepos ?? 0',
-        'v.F.sx = v.scale * v.xscale',
-        'v.F.sy = v.scale * v.yscale',
-        'v.F.sz = v.scale * v.zscale',
-        'v.F.r5 = -math.sin(v.xrot)',
-        'v.F.r2 = -math.sin(v.yrot)',
-        'v.F.r3 = -math.sin(v.zrot)',
-        'v.F.r4 = math.cos(v.zrot)',
-        'v.F.r8 = math.cos(v.yrot)',
-        'v.F.r0 = -v.F.r5*v.F.r2*v.F.r3 + v.F.r8*v.F.r4',
-        'v.F.r1 = -v.F.r5*v.F.r2*v.F.r4 - v.F.r8*v.F.r3',
-        'v.F.r6 = -v.F.r5*v.F.r8*v.F.r3 - v.F.r2*v.F.r4',
-        'v.F.r7 = -v.F.r5*v.F.r8*v.F.r4 + v.F.r2*v.F.r3',
-        'v.F.r2 = v.F.r2 * math.cos(v.xrot)',
-        'v.F.r3 = v.F.r3 * math.cos(v.xrot)',
-        'v.F.r4 = v.F.r4 * math.cos(v.xrot)',
-        'v.F.r8 = v.F.r8 * math.cos(v.xrot)'
-      ]
+      label: '① animation.player.sleeping',
+      note: 'slot controller.animation.fox.move',
+      expr: []
     },
     {
       id: 'fmbe-l2',
       anim: 'animation.creeper.swelling',
-      label: '② 缩放 d1',
-      note: 'slot wiki.fmbe.3axis.d1 · 由矩阵缩放算 swelling_scale1/2（32/7 倍）',
-      expr: [
-        'v.swelling_scale1 = 32/7 * v.F.sx',
-        'v.swelling_scale2 = 32/7 * v.F.sz * v.F.sx / v.F.sy'
-      ]
+      label: '② animation.creeper.swelling',
+      note: 'slot wiki.fmbe.3axis.d1',
+      expr: []
     },
     {
       id: 'fmbe-l3',
       anim: 'animation.player.sleeping',
-      label: '③ 头部复位',
-      note: 'slot wiki.fmbe.3axis.head_reset · 只是压一次 override，把下面几张的累积清掉',
+      label: '③ animation.player.sleeping',
+      note: 'slot wiki.fmbe.3axis.head_reset',
       expr: []
     },
     {
       id: 'fmbe-l4',
       anim: 'animation.creeper.swelling',
-      label: '④ 缩放 d2',
-      note: 'slot wiki.fmbe.3axis.d2 · 与 ② 相乘得到椭圆（sy/sx 修正）',
-      expr: [
-        'v.swelling_scale1 = 1',
-        'v.swelling_scale2 = v.F.sy / v.F.sx'
-      ]
+      label: '④ animation.creeper.swelling',
+      note: 'slot wiki.fmbe.3axis.d2',
+      expr: []
     },
     {
       id: 'fmbe-l5',
       anim: 'animation.ender_dragon.neck_head_movement',
-      label: '⑤ 头部取矩阵',
-      note: 'slot wiki.fmbe.3axis.head · 头部位置由矩阵反解，抬头 90°',
-      expr: [
-        'v.head_position_x = 3.5*(((v.xpos-1)*v.F.r0 + (v.ypos-1/128)*v.F.r3 + v.zpos*v.F.r6)/v.F.sx + v.xbasepos)',
-        'v.head_position_y = 8 - 3.5*(((v.xpos-1)*v.F.r2 + (v.ypos-1/128)*v.F.r5 + v.zpos*v.F.r8)/v.F.sz + v.zbasepos)',
-        'v.head_position_z = -3.5*((v.xpos-1)*v.F.r1 + (v.ypos-1/128)*v.F.r4 + v.zpos*v.F.r7)/v.F.sx - (3.5*v.ybasepos + 4.7)*v.F.sy/v.F.sx',
-        'v.head_rotation_x = 90',
-        'v.head_rotation_y = 0',
-        'v.head_rotation_z = 0'
-      ]
+      label: '⑤ animation.ender_dragon.neck_head_movement',
+      note: 'slot wiki.fmbe.3axis.head',
+      expr: []
     },
     {
       id: 'fmbe-l6',
       anim: 'animation.warden.move',
-      label: '⑥ 身体 xz',
-      note: 'slot wiki.fmbe.3axis.body_xz · 用 atan2 从矩阵取身体俯仰/侧倾，头部归零',
-      expr: [
-        'v.body_x_rot = v.F.r5 || v.F.r4 ? math.atan2(-v.F.r5, v.F.r4) : math.atan2(-v.F.r1, -v.F.r2)',
-        'v.body_z_rot = v.F.r5 || v.F.r4 ? math.atan2(v.F.r0, -v.F.r6) : 0',
-        'v.head_x_rot = 0',
-        'v.head_z_rot = 0'
-      ]
+      label: '⑥ animation.warden.move',
+      note: 'slot wiki.fmbe.3axis.body_xz',
+      expr: []
     },
     {
       id: 'fmbe-l7',
       anim: 'animation.player.attack.rotations',
-      label: '⑦ 身体 y',
-      note: 'slot wiki.fmbe.3axis.body_y · 身体左右旋转由 asin(r3) 得到',
-      expr: [
-        'v.attack_body_rot_y = math.asin(v.F.r3)'
-      ]
+      label: '⑦ animation.player.attack.rotations',
+      note: 'slot wiki.fmbe.3axis.body_y',
+      expr: []
     }
   ]
 }
