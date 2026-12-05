@@ -2387,6 +2387,29 @@ const SAMPLE_GROUPS = [
       'animation.player.sleeping', 'animation.creeper.swelling', 'animation.ender_dragon.neck_head_movement',
       'animation.warden.move', 'animation.player.attack.rotations'
     ]
+  },
+  {
+    id: 'fmbe-full',
+    title: 'FMBE 完整版 · lin459',
+    note: '把 7 条 /playanimation 命令原样搬到栈里：每条对应一个 slot，勾一条就压入一次动画（同一条动画允许出现多次），stop_expression 里的变量按条私有——同名变量在两条 slot 上取不同值时互不覆盖，最终值里直接代入。顺序 = 命令先后，拖行首还能再调。',
+    slots: [
+      { id: 'fmbe-l1', anim: 'animation.player.sleeping', label: '① player.sleeping', vars: {},
+        note: 'slot fox.move · return 0;（借原版控制器，本工具不复刻控制器栈）' },
+      { id: 'fmbe-l2', anim: 'animation.creeper.swelling', label: '② creeper.swelling · d1', vars: { 'variable.swelling_scale1': 2, 'variable.swelling_scale2': 3.3333333333333335 },
+        note: 'slot lin459_d1 · 缩放 2 / 3.333（与 ④ 相乘得到椭圆）' },
+      { id: 'fmbe-l3', anim: 'animation.player.sleeping', label: '③ player.sleeping · head_reset', vars: {},
+        note: 'slot lin459_head_reset · return 0;（压一次，重置头部）' },
+      { id: 'fmbe-l4', anim: 'animation.creeper.swelling', label: '④ creeper.swelling · d2', vars: { 'variable.swelling_scale1': 1, 'variable.swelling_scale2': 1.5 },
+        note: 'slot lin459_d2 · 缩放 1 / 1.5' },
+      { id: 'fmbe-l5', anim: 'animation.warden.move', label: '⑤ warden.move · body_xz', vars: { 'variable.body_x_rot': -90, 'variable.body_z_rot': 0, 'variable.head_x_rot': 0, 'variable.head_z_rot': 0 },
+        note: 'slot lin459_body_xz · 身体俯仰 -90°' },
+      { id: 'fmbe-l6', anim: 'animation.player.attack.rotations', label: '⑥ attack.rotations · body_y', vars: { 'variable.attack_body_rot_y': 0 },
+        note: 'slot lin459_body_y · 身体 y 旋转归零' },
+      { id: 'fmbe-l7', anim: 'animation.ender_dragon.neck_head_movement', label: '⑦ dragon.neck_head · head',
+        vars: { 'variable.head_rotation_x': 90, 'variable.head_rotation_y': 0, 'variable.head_rotation_z': 0,
+                'variable.head_position_x': 0, 'variable.head_position_y': 0, 'variable.head_position_z': 0 },
+        note: 'slot lin459_head · 抬头 90°、位移归零' }
+    ]
   }
 ];
 
@@ -2702,6 +2725,22 @@ function astApplyVars(n) {
   return n;
 }
 
+/* 单条动画私有的变量（FMBE 那种同一条动画多 slot、每个 slot 变量不同的情况） */
+function astMergeVars(n, vars) {
+  if (!n || !vars) return n;
+  switch (n.k) {
+    case 'id': {
+      const v = vars[n.name];
+      return v == null ? n : { k: 'num', v: v };
+    }
+    case 'neg': return { k: 'neg', a: astMergeVars(n.a, vars) };
+    case 'not': return { k: 'not', a: astMergeVars(n.a, vars) };
+    case 'bin': return { k: 'bin', op: n.op, a: astMergeVars(n.a, vars), b: astMergeVars(n.b, vars) };
+    case 'call': return { k: 'call', name: n.name, args: n.args.map(x => astMergeVars(x, vars)) };
+  }
+  return n;
+}
+
 /* 全部已知 → 返回数字；还有未知符号（或随时间变化）→ null */
 function astNumeric(n) {
   const m = astApplyVars(n);
@@ -2733,6 +2772,7 @@ function computeFinal() {
       }
       const e = [0, 1, 2].map(i => {
         let row = astFrom(ch.value[i]);
+        if (it.vars) row = astMergeVars(row, it.vars);
         if (exprUsesThis(ch, i)) row = astSub(row, prev.e[i]);
         if (w !== 1) {
           row = ch.base === 'scale'
@@ -2965,8 +3005,8 @@ function rowHead(r, allBones) {
     + ' style="--c:' + (it.color || 'var(--border-2)') + '">'
     + '<div class="rh-top">'
     + '<span class="idx">' + String(r.si + 1).padStart(2, '0') + '</span>'
-    + '<span class="key" data-act="toggle" title="' + escapeHtml(it.animKey) + '">'
-    + escapeHtml(shortKey(it.animKey)).replace(/\./g, '.<wbr>') + '</span>'
+    + '<span class="key" data-act="toggle" title="' + escapeHtml(it.alias || it.animKey) + '">'
+    + escapeHtml(it.alias || shortKey(it.animKey)).replace(/\./g, '.<wbr>') + '</span>'
     + '<span class="acts">'
     + '<button class="icon-btn" data-act="toggle" aria-pressed="' + it.enabled + '" aria-label="' + (it.enabled ? '停用' : '启用') + ' ' + escapeHtml(shortKey(it.animKey)) + '" title="启用 / 停用">' + (it.enabled ? ic('eye') : ic('eyeOff')) + '</button>'
     + '<button class="icon-btn danger" data-act="del" aria-label="移除 ' + escapeHtml(shortKey(it.animKey)) + '" title="移除这一行">' + ic('trash') + '</button>'
@@ -3768,12 +3808,59 @@ function sampleRow(s, inStack) {
     + '</label>';
 }
 
+/* FMBE 完整版：同一条动画可以有多个实例（slot），按 slot 而不是 animKey 区分 */
+function fmbeSlot(id) {
+  const g = SAMPLE_GROUPS.find(x => x.slots);
+  return (g && g.slots.find(s => s.id === id)) || null;
+}
+
+function slotItem(slot) {
+  const base = SAMPLES.find(s => s.key === slot.anim);
+  if (!base) return null;
+  const it = makeItem(slot.anim, base.def, base.file, 'sample');
+  it.slotId = slot.id;
+  it.alias = slot.label;
+  it.vars = Object.assign({}, slot.vars || {});
+  it.enabled = true;
+  return it;
+}
+
+function libToggleSlot(id, on) {
+  const slot = fmbeSlot(id);
+  if (!slot) return;
+  const has = state.stack.some(i => i.slotId === id);
+  if (on && !has) {
+    const it = slotItem(slot);
+    if (!it) return;
+    addToStack([it], { quiet: true });
+    const n = Object.keys(slot.vars || {}).length;
+    render(); save();
+    toast('加入 <code>' + escapeHtml(slot.label) + '</code>' + (n ? '，带 ' + n + ' 个本条私有变量' : ''), 'good');
+  } else if (!on && has) {
+    histPush('移除 ' + slot.label);
+    state.stack = state.stack.filter(i => i.slotId !== id);
+    assignColors(); render(); save();
+  }
+}
+
+function slotRow(slot, inStack) {
+  const on = state.stack.some(i => i.slotId === slot.id);
+  const nv = Object.keys(slot.vars || {}).length;
+  return '<label class="lib-row' + (on ? ' in-stack' : '') + '">'
+    + '<input type="checkbox" value="slot:' + escapeHtml(slot.id) + '"' + (on ? ' checked' : '') + '>'
+    + '<span class="nm">' + escapeHtml(slot.label) + '</span>'
+    + '<span class="ds">' + escapeHtml(slot.note + (nv ? ' · 本条变量 ' + nv + ' 个' : '')) + '</span>'
+    + (on ? '<span class="k">已在栈里</span>' : '')
+    + '</label>';
+}
+
 function openSampleLibrary() {
   const inStack = new Set(state.stack.map(i => i.animKey));
   const body = '<div class="lib">'
     + '<p class="lib-note">勾上就立刻加进动画栈，取消勾选就立刻移除，不用再点确认；「替换整栈」= 清掉现有全部、只留这一组。加进来之后拖行首改顺序，决定 <code>this</code> 读到什么、<code>override</code> 切在哪一行。</p>'
     + SAMPLE_GROUPS.map(g => {
-      const rows = g.keys.map(k => SAMPLES.find(s => s.key === k)).filter(Boolean);
+      const isSlots = !!g.slots;
+      const rows = isSlots ? g.slots : g.keys.map(k => SAMPLES.find(s => s.key === k)).filter(Boolean);
       return '<section class="lib-group" data-group="' + g.id + '">'
         + '<header class="lib-head">' + ic('layers')
         + '<h4>' + escapeHtml(g.title) + '</h4>'
@@ -3781,7 +3868,7 @@ function openSampleLibrary() {
         + '<button class="btn tiny" data-all="' + g.id + '">全选</button>'
         + '<button class="btn tiny primary" data-grab="' + g.id + '" title="清掉当前动画栈，只保留这一组（其他动画删除）">替换整栈</button></header>'
         + '<p class="lib-note">' + escapeHtml(g.note) + '</p>'
-        + rows.map(s => sampleRow(s, inStack)).join('')
+        + rows.map(s => isSlots ? slotRow(s, inStack) : sampleRow(s, inStack)).join('')
         + '</section>';
     }).join('')
     + '</div>';
@@ -3792,6 +3879,7 @@ function openSampleLibrary() {
 
 /* 让某一行进/出动画栈 */
 function libToggle(key, on) {
+  if (String(key).slice(0, 5) === 'slot:') { libToggleSlot(String(key).slice(5), on); return; }
   const has = state.stack.some(i => i.animKey === key);
   if (on && !has) {
     const s = SAMPLES.find(x => x.key === key);
@@ -3814,7 +3902,8 @@ function libSyncRows() {
   $$('.lib-row', bodyEl).forEach(row => {
     const cb = row.querySelector('input');
     if (!cb) return;
-    const on = have.has(cb.value);
+    const val = String(cb.value);
+    const on = val.slice(0, 5) === 'slot:' ? state.stack.some(i => i.slotId === val.slice(5)) : have.has(val);
     cb.checked = on;
     row.classList.toggle('in-stack', on);
     const tag = row.querySelector('.k');
@@ -3834,11 +3923,18 @@ function libGrabGroup(id) {
   const g = SAMPLE_GROUPS.find(x => x.id === id);
   if (!g) return;
   histPush('替换整栈：' + g.title);
-  const items = g.keys.map(k => SAMPLES.find(s => s.key === k)).filter(Boolean);
-  if (!items.length) return;
-  const its = newItems(items, 'bedrock-samples v1.26.50.4', 'sample');
-  its.forEach(i => { i.enabled = true; });
-  const dropped = state.stack.filter(i => g.keys.indexOf(i.animKey) < 0).length;
+  let its, dropped;
+  if (g.slots) {
+    its = g.slots.map(slotItem).filter(Boolean);
+    if (!its.length) return;
+    dropped = state.stack.filter(i => !i.slotId || !g.slots.some(s2 => s2.id === i.slotId)).length;
+  } else {
+    const items = g.keys.map(k => SAMPLES.find(s => s.key === k)).filter(Boolean);
+    if (!items.length) return;
+    its = newItems(items, 'bedrock-samples v1.26.50.4', 'sample');
+    its.forEach(i => { i.enabled = true; });
+    dropped = state.stack.filter(i => g.keys.indexOf(i.animKey) < 0).length;
+  }
   state.stack = its;
   assignColors();
   render(); save();
@@ -3855,7 +3951,8 @@ function initSamples() {
       const g = SAMPLE_GROUPS.find(x => x.id === all.dataset.all);
       const boxes = $$('.lib-group[data-group="' + all.dataset.all + '"] input', $('#modalBody'));
       const next = !boxes.every(b => b.checked);
-      (g ? g.keys : []).forEach(k => libToggle(k, next));
+      const ids = g && g.slots ? g.slots.map(s2 => 'slot:' + s2.id) : (g ? g.keys : []);
+      ids.forEach(k => libToggle(k, next));
       libSyncRows();
       all.textContent = next ? '取消全选' : '全选';
       return;
