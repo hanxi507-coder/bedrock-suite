@@ -2401,14 +2401,13 @@ const SAMPLE_GROUPS = [
         note: 'slot lin459_head_reset · return 0;（压一次，重置头部）' },
       { id: 'fmbe-l4', anim: 'animation.creeper.swelling', label: '④ creeper.swelling · d2', vars: { 'variable.swelling_scale1': 1, 'variable.swelling_scale2': 1.5 },
         note: 'slot lin459_d2 · 缩放 1 / 1.5' },
-      { id: 'fmbe-l5', anim: 'animation.warden.move', label: '⑤ warden.move · body_xz', vars: { 'variable.body_x_rot': -90, 'variable.body_z_rot': 0, 'variable.head_x_rot': 0, 'variable.head_z_rot': 0 },
-        note: 'slot lin459_body_xz · 身体俯仰 -90°' },
-      { id: 'fmbe-l6', anim: 'animation.player.attack.rotations', label: '⑥ attack.rotations · body_y', vars: { 'variable.attack_body_rot_y': 0 },
-        note: 'slot lin459_body_y · 身体 y 旋转归零' },
+      { id: 'fmbe-l5', anim: 'animation.warden.move', label: '⑤ warden.move · body_xz', vars: { 'variable.body_x_rot': -90 },
+        note: 'slot lin459_body_xz · 身体俯仰 -90°（其余轴不写死，按变量名显示）' },
+      { id: 'fmbe-l6', anim: 'animation.player.attack.rotations', label: '⑥ attack.rotations · body_y', vars: {},
+        note: 'slot lin459_body_y · 身体 y 旋转归零（不写死 0，未设置就按变量名显示）' },
       { id: 'fmbe-l7', anim: 'animation.ender_dragon.neck_head_movement', label: '⑦ dragon.neck_head · head',
-        vars: { 'variable.head_rotation_x': 90, 'variable.head_rotation_y': 0, 'variable.head_rotation_z': 0,
-                'variable.head_position_x': 0, 'variable.head_position_y': 0, 'variable.head_position_z': 0 },
-        note: 'slot lin459_head · 抬头 90°、位移归零' }
+        vars: { 'variable.head_rotation_x': 90 },
+        note: 'slot lin459_head · 抬头 90°（位置/其余轴不写死，按变量名显示）' }
     ]
   }
 ];
