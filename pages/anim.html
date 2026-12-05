@@ -1994,6 +1994,7 @@ function fmtV(v, base) {
 const DEG = Math.PI / 180;
 /* 未知标识符：按 0 计算并记录，供 UI 提示「这个符号没求出来」 */
 function miss(ctx, nm) {
+  if (ctx) ctx.__m = (ctx.__m || 0) + 1;
   if (ctx && ctx.miss && ctx.miss.length < 8) ctx.miss.push(nm);
 }
 const Molang = (() => {
@@ -2017,7 +2018,7 @@ const Molang = (() => {
         out.push({ t: 'id', v: m[0] }); i += m[0].length; continue;
       }
       const three = src.substr(i, 2);
-      if (three === '==' || three === '!=' || three === '<=' || three === '>=' || three === '&&' || three === '||') {
+      if (three === '==' || three === '!=' || three === '<=' || three === '>=' || three === '&&' || three === '||' || three === '??') {
         out.push({ t: 'op', v: three }); i += 2; continue;
       }
       if ('+-*/%()<>!?:,'.indexOf(c) >= 0) { out.push({ t: 'op', v: c }); i++; continue; }
@@ -2027,7 +2028,7 @@ const Molang = (() => {
   }
 
   const BIN = {
-    '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4,
+    '||': 1, '??': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4,
     '+': 5, '-': 5, '*': 6, '/': 6, '%': 6
   };
 
@@ -2082,6 +2083,13 @@ const Molang = (() => {
         p++;
         const right = expr(prec + 1);
         left = { k: 'bin', op: t.v, a: left, b: right };
+      }
+      if (minp === 0 && peek().t === 'op' && peek().v === '?') {
+        p++;
+        const mid = expr(0);
+        eat(':');
+        const rhs = expr(0);
+        left = { k: 'cond', c: left, a: mid, b: rhs };
       }
       return left;
     }
@@ -2149,7 +2157,15 @@ const Molang = (() => {
       case 'num': return n.v;
       case 'neg': return -evalNode(n.a, ctx);
       case 'not': return evalNode(n.a, ctx) ? 0 : 1;
+      case 'cond': return evalNode(n.c, ctx) ? evalNode(n.a, ctx) : evalNode(n.b, ctx);
       case 'bin': {
+        if (n.op === '??') {
+          /* 左边引用到「没给值」的变量/查询时走右侧，而不是把未知当 0 */
+          const m0 = ctx.__m || 0;
+          const lv = evalNode(n.a, ctx);
+          if ((ctx.__m || 0) === m0 && Number.isFinite(lv)) return lv;
+          return evalNode(n.b, ctx);
+        }
         const a = evalNode(n.a, ctx);
         if (n.op === '&&') return a ? (evalNode(n.b, ctx) ? 1 : 0) : 0;
         if (n.op === '||') return a ? 1 : (evalNode(n.b, ctx) ? 1 : 0);
@@ -2173,7 +2189,7 @@ const Molang = (() => {
         }
         if (nm === 'math.pi') return Math.PI;
         if (nm.indexOf('variable.') === 0) { const k = nm.slice(9); return k in ctx.vars ? ctx.vars[k] : (miss(ctx, nm), 0); }
-        if (nm.indexOf('temp.') === 0) { const k = nm.slice(5); return k in ctx.vars ? ctx.vars[k] : 0; }
+        if (nm.indexOf('temp.') === 0) { const k = nm.slice(5); return k in ctx.vars ? ctx.vars[k] : (miss(ctx, nm), 0); }
         if (nm.indexOf('context.') === 0) { const k = nm.slice(8); return k in ctx.vars ? ctx.vars[k] : 0; }
         miss(ctx, nm);
         return 0;
@@ -2389,27 +2405,111 @@ const SAMPLE_GROUPS = [
     ]
   },
   {
-    id: 'fmbe-full',
-    title: 'FMBE 完整版 · lin459',
-    note: '把 7 条 /playanimation 命令原样搬到栈里：每条对应一个 slot，勾一条就压入一次动画（同一条动画允许出现多次），stop_expression 里的变量按条私有——同名变量在两条 slot 上取不同值时互不覆盖，最终值里直接代入。顺序 = 命令先后，拖行首还能再调。',
-    slots: [
-      { id: 'fmbe-l1', anim: 'animation.player.sleeping', label: '① player.sleeping', vars: {},
-        note: 'slot fox.move · return 0;（借原版控制器，本工具不复刻控制器栈）' },
-      { id: 'fmbe-l2', anim: 'animation.creeper.swelling', label: '② creeper.swelling · d1', vars: { 'variable.swelling_scale1': 2, 'variable.swelling_scale2': 3.3333333333333335 },
-        note: 'slot lin459_d1 · 缩放 2 / 3.333（与 ④ 相乘得到椭圆）' },
-      { id: 'fmbe-l3', anim: 'animation.player.sleeping', label: '③ player.sleeping · head_reset', vars: {},
-        note: 'slot lin459_head_reset · return 0;（压一次，重置头部）' },
-      { id: 'fmbe-l4', anim: 'animation.creeper.swelling', label: '④ creeper.swelling · d2', vars: { 'variable.swelling_scale1': 1, 'variable.swelling_scale2': 1.5 },
-        note: 'slot lin459_d2 · 缩放 1 / 1.5' },
-      { id: 'fmbe-l5', anim: 'animation.warden.move', label: '⑤ warden.move · body_xz', vars: { 'variable.body_x_rot': -90 },
-        note: 'slot lin459_body_xz · 身体俯仰 -90°（其余轴不写死，按变量名显示）' },
-      { id: 'fmbe-l6', anim: 'animation.player.attack.rotations', label: '⑥ attack.rotations · body_y', vars: {},
-        note: 'slot lin459_body_y · 身体 y 旋转归零（不写死 0，未设置就按变量名显示）' },
-      { id: 'fmbe-l7', anim: 'animation.ender_dragon.neck_head_movement', label: '⑦ dragon.neck_head · head',
-        vars: { 'variable.head_rotation_x': 90 },
-        note: 'slot lin459_head · 抬头 90°（位置/其余轴不写死，按变量名显示）' }
-    ]
-  }
+  id: 'fmbe-full',
+  title: 'FMBE 完整版 · wiki.fmbe',
+  note: '按 wiki 的 7 条 playanimation 原样搬：每行一条 slot，顺序就是命令顺序。第 1 条把 v.xpos…v.zscale 补默认值并算出 4×4 旋转矩阵 v.F.r0…r8 / 缩放 v.F.sx,sy,sz；后面几条直接读这个矩阵，所以它们要按顺序叠在一起才有意义。变量全部按条私有，互不覆盖。',
+  slots: [
+    {
+      id: 'fmbe-l1',
+      anim: 'animation.player.sleeping',
+      label: '① 矩阵初始化',
+      note: 'slot controller.animation.fox.move · 位置/旋转/缩放补默认值，算 v.F.sx,sy,sz 与 r0…r8',
+      expr: [
+        'v.xpos = v.xpos ?? 0',
+        'v.ypos = v.ypos ?? 0',
+        'v.zpos = v.zpos ?? 0',
+        'v.xrot = v.xrot ?? 0',
+        'v.yrot = v.yrot ?? 0',
+        'v.zrot = v.zrot ?? 0',
+        'v.scale = v.scale ?? 1',
+        'v.xscale = v.xscale ?? 1',
+        'v.yscale = v.yscale ?? 1',
+        'v.zscale = v.zscale ?? 1',
+        'v.xbasepos = v.xbasepos ?? 0',
+        'v.ybasepos = v.ybasepos ?? 0',
+        'v.zbasepos = v.zbasepos ?? 0',
+        'v.F.sx = v.scale * v.xscale',
+        'v.F.sy = v.scale * v.yscale',
+        'v.F.sz = v.scale * v.zscale',
+        'v.F.r5 = -math.sin(v.xrot)',
+        'v.F.r2 = -math.sin(v.yrot)',
+        'v.F.r3 = -math.sin(v.zrot)',
+        'v.F.r4 = math.cos(v.zrot)',
+        'v.F.r8 = math.cos(v.yrot)',
+        'v.F.r0 = -v.F.r5*v.F.r2*v.F.r3 + v.F.r8*v.F.r4',
+        'v.F.r1 = -v.F.r5*v.F.r2*v.F.r4 - v.F.r8*v.F.r3',
+        'v.F.r6 = -v.F.r5*v.F.r8*v.F.r3 - v.F.r2*v.F.r4',
+        'v.F.r7 = -v.F.r5*v.F.r8*v.F.r4 + v.F.r2*v.F.r3',
+        'v.F.r2 = v.F.r2 * math.cos(v.xrot)',
+        'v.F.r3 = v.F.r3 * math.cos(v.xrot)',
+        'v.F.r4 = v.F.r4 * math.cos(v.xrot)',
+        'v.F.r8 = v.F.r8 * math.cos(v.xrot)'
+      ]
+    },
+    {
+      id: 'fmbe-l2',
+      anim: 'animation.creeper.swelling',
+      label: '② 缩放 d1',
+      note: 'slot wiki.fmbe.3axis.d1 · 由矩阵缩放算 swelling_scale1/2（32/7 倍）',
+      expr: [
+        'v.swelling_scale1 = 32/7 * v.F.sx',
+        'v.swelling_scale2 = 32/7 * v.F.sz * v.F.sx / v.F.sy'
+      ]
+    },
+    {
+      id: 'fmbe-l3',
+      anim: 'animation.player.sleeping',
+      label: '③ 头部复位',
+      note: 'slot wiki.fmbe.3axis.head_reset · 只是压一次 override，把下面几张的累积清掉',
+      expr: []
+    },
+    {
+      id: 'fmbe-l4',
+      anim: 'animation.creeper.swelling',
+      label: '④ 缩放 d2',
+      note: 'slot wiki.fmbe.3axis.d2 · 与 ② 相乘得到椭圆（sy/sx 修正）',
+      expr: [
+        'v.swelling_scale1 = 1',
+        'v.swelling_scale2 = v.F.sy / v.F.sx'
+      ]
+    },
+    {
+      id: 'fmbe-l5',
+      anim: 'animation.ender_dragon.neck_head_movement',
+      label: '⑤ 头部取矩阵',
+      note: 'slot wiki.fmbe.3axis.head · 头部位置由矩阵反解，抬头 90°',
+      expr: [
+        'v.head_position_x = 3.5*(((v.xpos-1)*v.F.r0 + (v.ypos-1/128)*v.F.r3 + v.zpos*v.F.r6)/v.F.sx + v.xbasepos)',
+        'v.head_position_y = 8 - 3.5*(((v.xpos-1)*v.F.r2 + (v.ypos-1/128)*v.F.r5 + v.zpos*v.F.r8)/v.F.sz + v.zbasepos)',
+        'v.head_position_z = -3.5*((v.xpos-1)*v.F.r1 + (v.ypos-1/128)*v.F.r4 + v.zpos*v.F.r7)/v.F.sx - (3.5*v.ybasepos + 4.7)*v.F.sy/v.F.sx',
+        'v.head_rotation_x = 90',
+        'v.head_rotation_y = 0',
+        'v.head_rotation_z = 0'
+      ]
+    },
+    {
+      id: 'fmbe-l6',
+      anim: 'animation.warden.move',
+      label: '⑥ 身体 xz',
+      note: 'slot wiki.fmbe.3axis.body_xz · 用 atan2 从矩阵取身体俯仰/侧倾，头部归零',
+      expr: [
+        'v.body_x_rot = v.F.r5 || v.F.r4 ? math.atan2(-v.F.r5, v.F.r4) : math.atan2(-v.F.r1, -v.F.r2)',
+        'v.body_z_rot = v.F.r5 || v.F.r4 ? math.atan2(v.F.r0, -v.F.r6) : 0',
+        'v.head_x_rot = 0',
+        'v.head_z_rot = 0'
+      ]
+    },
+    {
+      id: 'fmbe-l7',
+      anim: 'animation.player.attack.rotations',
+      label: '⑦ 身体 y',
+      note: 'slot wiki.fmbe.3axis.body_y · 身体左右旋转由 asin(r3) 得到',
+      expr: [
+        'v.attack_body_rot_y = math.asin(v.F.r3)'
+      ]
+    }
+  ]
+}
 ];
 
 const SAMPLES = [
@@ -2547,6 +2647,7 @@ function astSub(n, rep) {
     case 'num': case 'tv': return n;
     case 'id': return n.name === 'this' ? rep : n;
     case 'neg': case 'not': return { k: n.k, a: astSub(n.a, rep) };
+    case 'cond': return { k: 'cond', c: astSub(n.c, rep), a: astSub(n.a, rep), b: astSub(n.b, rep) };
     case 'bin': return { k: 'bin', op: n.op, a: astSub(n.a, rep), b: astSub(n.b, rep) };
     case 'call': return { k: 'call', name: n.name, args: n.args.map(a => astSub(a, rep)) };
   }
@@ -2559,6 +2660,7 @@ function astIsConst(n) {
     case 'tv': return false;
     case 'id': return n.name === 'math.pi';
     case 'neg': case 'not': return astIsConst(n.a);
+    case 'cond': return astIsConst(n.c) && astIsConst(n.a) && astIsConst(n.b);
     case 'bin': return astIsConst(n.a) && astIsConst(n.b);
     case 'call': return n.name !== 'math.random' && !!Molang.FN[n.name] && n.args.every(astIsConst);
   }
@@ -2575,6 +2677,10 @@ function astFold(n) {
     case 'not': {
       const a = astFold(n.a);
       return a.k === 'num' ? astNum(a.v ? 0 : 1) : { k: 'not', a };
+    }
+    case 'cond': {
+      const node = { k: 'cond', c: astFold(n.c), a: astFold(n.a), b: astFold(n.b) };
+      return astIsConst(node) ? astNum(Molang.evalAst(node, { vars: {} })) : node;
     }
     case 'bin': {
       const node = { k: 'bin', op: n.op, a: astFold(n.a), b: astFold(n.b) };
@@ -2650,6 +2756,7 @@ function astPrint(n, min) {
     case 'neg': return wrap('-' + astPrint(n.a, 7), 7);
     case 'not': return wrap('!' + astPrint(n.a, 7), 7);
     case 'call': return n.name + '(' + n.args.map(a => astPrint(a, 0)).join(', ') + ')';
+    case 'cond': return wrap(astPrint(n.c, 2) + ' ? ' + astPrint(n.a, 2) + ' : ' + astPrint(n.b, 2), 1);
     case 'bin': {
       const p = APREC[n.op] || 5;
       return wrap(astPrint(n.a, p) + ' ' + n.op + ' ' + astPrint(n.b, p + 1), p);
@@ -2717,6 +2824,7 @@ function astApplyVars(n) {
       return v == null ? n : { k: 'num', v: v };
     }
     case 'neg': return { k: 'neg', a: astApplyVars(n.a) };
+    case 'cond': return { k: 'cond', c: astApplyVars(n.c), a: astApplyVars(n.a), b: astApplyVars(n.b) };
     case 'not': return { k: 'not', a: astApplyVars(n.a) };
     case 'bin': return { k: 'bin', op: n.op, a: astApplyVars(n.a), b: astApplyVars(n.b) };
     case 'call': return { k: 'call', name: n.name, args: n.args.map(astApplyVars) };
@@ -2733,6 +2841,7 @@ function astMergeVars(n, vars) {
       return v == null ? n : { k: 'num', v: v };
     }
     case 'neg': return { k: 'neg', a: astMergeVars(n.a, vars) };
+    case 'cond': return { k: 'cond', c: astMergeVars(n.c, vars), a: astMergeVars(n.a, vars), b: astMergeVars(n.b, vars) };
     case 'not': return { k: 'not', a: astMergeVars(n.a, vars) };
     case 'bin': return { k: 'bin', op: n.op, a: astMergeVars(n.a, vars), b: astMergeVars(n.b, vars) };
     case 'call': return { k: 'call', name: n.name, args: n.args.map(x => astMergeVars(x, vars)) };
@@ -3813,13 +3922,38 @@ function fmbeSlot(id) {
   return (g && g.slots.find(s => s.id === id)) || null;
 }
 
-function slotItem(slot) {
+function slotScopeVars(scope) {
+  const out = {};
+  for (const k in scope) if (k.indexOf('variable.') === 0) out[k.slice(9)] = scope[k];
+  return out;
+}
+
+/* 执行 slot 的赋值语句（v.F.sx = v.scale*v.xscale 这种），结果写回 scope 并返回本条自己的变量 */
+function slotEval(slot, scope) {
+  const own = {};
+  if (!slot.expr || !slot.expr.length) return own;
+  scope = scope || {};
+  for (const st of slot.expr) {
+    const m = /^\s*v\.([A-Za-z_][\w.]*)\s*=\s*([\s\S]+?)\s*;?\s*$/.exec(st);
+    if (!m) continue;
+    const name = 'variable.' + m[1];
+    const src = m[2].replace(/\bv\./g, 'variable.');
+    let val = NaN;
+    try { val = Molang.evalAst(astFrom(src), { vars: slotScopeVars(scope) }); } catch (e) { val = NaN; }
+    if (!isFinite(val)) continue;
+    own[name] = val;
+    scope[name] = val;
+  }
+  return own;
+}
+
+function slotItem(slot, scope) {
   const base = SAMPLES.find(s => s.key === slot.anim);
   if (!base) return null;
   const it = makeItem(slot.anim, base.def, base.file, 'sample');
   it.slotId = slot.id;
   it.alias = slot.label;
-  it.vars = Object.assign({}, slot.vars || {});
+  it.vars = Object.assign({}, slot.vars || {}, slotEval(slot, scope || {}));
   it.enabled = true;
   return it;
 }
@@ -3829,10 +3963,13 @@ function libToggleSlot(id, on) {
   if (!slot) return;
   const has = state.stack.some(i => i.slotId === id);
   if (on && !has) {
-    const it = slotItem(slot);
+    const grp = SAMPLE_GROUPS.find(x => x.slots && x.slots.some(s => s.id === id));
+    const scope = {};
+    if (grp) { for (const s2 of grp.slots) { if (s2.id === id) break; slotEval(s2, scope); } }
+    const it = slotItem(slot, scope);
     if (!it) return;
     addToStack([it], { quiet: true });
-    const n = Object.keys(slot.vars || {}).length;
+    const n = Object.keys(it.vars || {}).length;
     render(); save();
     toast('加入 <code>' + escapeHtml(slot.label) + '</code>' + (n ? '，带 ' + n + ' 个本条私有变量' : ''), 'good');
   } else if (!on && has) {
@@ -3924,7 +4061,8 @@ function libGrabGroup(id) {
   histPush('替换整栈：' + g.title);
   let its, dropped;
   if (g.slots) {
-    its = g.slots.map(slotItem).filter(Boolean);
+    const scope = {};
+    its = g.slots.map(s2 => slotItem(s2, scope)).filter(Boolean);
     if (!its.length) return;
     dropped = state.stack.filter(i => !i.slotId || !g.slots.some(s2 => s2.id === i.slotId)).length;
   } else {
