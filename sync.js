@@ -70,6 +70,15 @@ for (const site of SITES) {
   console.log(`ok    ${site.key.padEnd(5)} ${(outBuf.length / 1024).toFixed(0).padStart(4)} KB  ${(built || '-').padEnd(12)} ${sha}  ${title}`);
 }
 
+// 外壳自己的构建戳：写进 index.html，给 iframe 地址加 ?v=（页面内容变了才会变）
+const stamp = crypto.createHash('sha1').update(manifest.map(m => m.sha).join('')).digest('hex').slice(0, 10);
+const shellPath = path.join(ROOT, 'index.html');
+if (fs.existsSync(shellPath)) {
+  const shell = fs.readFileSync(shellPath, 'utf8');
+  const next = shell.replace(/window\.__SUITE_V__\s*=\s*'[^']*'/, "window.__SUITE_V__ = '" + stamp + "'");
+  if (next !== shell) { fs.writeFileSync(shellPath, next); console.log('\n外壳版本戳 → ' + stamp); }
+}
+
 // 供外壳的「关于」读取（可选）
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2));
 console.log(`\nmanifest → pages/manifest.json  (${manifest.length}/${SITES.length})`);
