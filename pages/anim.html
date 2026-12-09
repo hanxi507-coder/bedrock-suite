@@ -2845,13 +2845,23 @@ function computeFinal() {
       const e = [0, 1, 2].map(i => {
         let row = astFrom(ch.value[i]);
         if (it.vars) row = astMergeVars(row, it.vars);
-        if (exprUsesThis(ch, i)) row = astSub(row, prev.e[i]);
+        /* 「- this」= 把这一轴写成绝对值：先代入上一轮的值，再按下面的分支抵消/覆盖 */
+        const abs = exprUsesThis(ch, i);
+        if (abs) row = astSub(row, prev.e[i]);
         if (w !== 1) {
           row = ch.base === 'scale'
             ? astBin('+', astNum(1), astBin('*', astBin('-', row, astNum(1)), astNum(w)))
             : astBin('*', row, astNum(w));
         }
-        return astSum(prev.e[i], astFold(row));
+        row = astFold(row);
+        /* scale 是累乘（基岩里缩放按倍率相乘），position / rotation 才是累加；
+           写了「- this」的那一轴仍然走加法抵消，等价于直接覆盖成 abs 的绝对值 */
+        if (ch.base === 'scale' && !abs) {
+          if (prev.e[i].k === 'num' && prev.e[i].v === 1) return row;   /* 1 × x = x，别写出 1 * 2 * 2 */
+          if (row.k === 'num' && row.v === 1) return prev.e[i];
+          return astFold(astBin('*', prev.e[i], row));
+        }
+        return astSum(prev.e[i], row);
       });
       out.set(key, { e, by: si });
     });
