@@ -792,6 +792,12 @@ function moEntries(a) {
     for (const ch of Object.keys(b)) {
       const v = b[ch];
       if (typeof v === 'string') { push(bone, ch, '', v); continue; }
+      /* 通道直接写成单个数字（"scale": 1.5 / "position": 0.25）是合法的均匀值：
+         三轴同值，全部展开，别让它从详情里消失 */
+      if (typeof v === 'number') {
+        MO_AX.forEach((ax, i) => push(bone, ch, MO_AX[i], v));
+        continue;
+      }
       if (Array.isArray(v)) {
         v.forEach((x, i) => {
           /* 数组里放的是 {x:…} / {y:…} 这种按轴对象时，按下标猜轴是错的，要按键名展开 */
@@ -1893,7 +1899,7 @@ function renderStats() {
 function render() {
   renderList(); renderDetail(); renderStats();
   const st = A.stats[state.ver] || { anims: 0, files: 0 };
-  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 12-02 13:52</span>`;
+  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 12-09 13:34</span>`;
 }
 
 /* ---------- 版本下拉 ---------- */
@@ -2210,7 +2216,7 @@ function openAbout() {
     + '<div class="ab-kv"><b>上游</b><span>Mojang 官方 <a class="link" href="https://github.com/Mojang/bedrock-samples" target="_blank" rel="noopener">bedrock-samples</a> 的每个 release</span>'
     + '<b>范围</b><span>13 个正式版 · 532 个动画文件 · 5654 条「动画 × 版本」记录（内容去重后 520 份）</span>'
     + '<b>处理</b><span>剔除注释与尾逗号后重新解析；同一份内容只存一次，用前 10 位 sha1 索引</span>'
-    + '<b>构建</b><span>12-02 13:52</span></div>'
+    + '<b>构建</b><span>12-09 13:34</span></div>'
     + '<div class="ab-sec">实现</div>'
     + '<p class="ab-p">单文件 HTML，除可选的 KaTeX 排版外不依赖任何外部库。内置 Molang 词法与语法分析，表达式以 MathML 渲染（可切 LaTeX / 原文），并按「通道 → 变量 → 轴」给出可改性标记。</p>'
     + '<div class="ab-links"><a class="btn" href="https://hanxi507-coder.github.io/bedrock-anim-query/" target="_blank" rel="noopener">线上版本</a><a class="btn" href="https://github.com/hanxi507-coder/bedrock-anim-query" target="_blank" rel="noopener">GitHub 仓库</a></div>'
