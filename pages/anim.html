@@ -4154,6 +4154,7 @@ function libGrabGroup(id) {
   libSyncRows();
   toast('动画栈已换成「' + g.title + '」· ' + its.length + ' 个动画'
     + (dropped ? '，移除 ' + dropped + ' 个' : ''), 'good');
+  closeModal();
 }
 
 function initSamples() {
