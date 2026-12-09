@@ -647,10 +647,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .mtx tbody tr.sumrow .sumv.isnum { color: var(--text); }
 .mtx tbody tr.sumrow .xbtn { font-size: 9.5px; }
 .mtx td.cell.clip .sumv { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 展开「最终值」里的长式子时，这一行必须回到普通流：钉在底部时上半截会被滚动容器裁掉、也滚不到 */
-.mtx.sumopen tbody tr.sumrow th,
-.mtx.sumopen tbody tr.sumrow td { position: static; }
-.mtx.sumopen tbody tr.sumrow th { box-shadow: inset 3px 0 0 var(--accent); }
 
 .vec { display: flex; flex-direction: column; gap: 2px; }
 /* 只作用于三轴行本身；写成 .vec span 会把格子里的变量名也变成 flex，从而不再换行 */
@@ -2874,11 +2870,6 @@ function sumCellHTML(col, fin, vaCount) {
     + '<div class="vec">' + lines + '</div>' + (long ? xbtnHTML(key, open) : '') + '</td>';
 }
 
-function sumRowOpen() {
-  for (const k of state.openCells) if (String(k).slice(0, 4) === 'sum|') return true;
-  return false;
-}
-
 function sumRowHTML(cols, fin) {
   const va = usedVarCount();
   return '<tr class="sumrow">'
@@ -3095,11 +3086,6 @@ function toggleCell(key) {
   render();
   const btn = document.querySelector('[data-exp="' + String(key).replace(/["\\]/g, '\\$&') + '"]');
   if (btn) btn.focus();
-  /* 展开「最终值」的长式子后把那一格滚进视野：这行刚从 sticky 回到普通流，容易被挤到看不见的地方 */
-  if (String(key).slice(0, 4) === 'sum|' && state.openCells.has(key) && btn) {
-    const td = btn.closest('td');
-    if (td) td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
 }
 
 function cellHTML(row, col, bounds, shadow) {
@@ -3234,7 +3220,7 @@ function render() {
   const sum = state.sumHidden ? '' : sumRowHTML(cols, computeFinal());
 
   const colgroup = '<colgroup><col class="c-lbl">' + cols.map(() => '<col class="c-ch">').join('') + '<col class="c-pad"></colgroup>';
-  host.innerHTML = '<table class="mtx' + (sumRowOpen() ? ' sumopen' : '') + '" aria-label="动画叠加矩阵：行是动画（上面的先算），列是骨骼与通道">' + colgroup + '<thead><tr>'
+  host.innerHTML = '<table class="mtx" aria-label="动画叠加矩阵：行是动画（上面的先算），列是骨骼与通道">' + colgroup + '<thead><tr>'
     + head1 + '<th class="cpad" rowspan="2" aria-hidden="true"></th></tr><tr>' + head2 + '</tr></thead><tbody>' + body + sum + '</tbody></table>'
     + (state.sumHidden
       ? '<button class="sumbar" data-sumtoggle type="button" title="展开最终值行">'
