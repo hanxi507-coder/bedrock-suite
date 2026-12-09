@@ -647,6 +647,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .mtx tbody tr.sumrow .sumv.isnum { color: var(--text); }
 .mtx tbody tr.sumrow .xbtn { font-size: 9.5px; }
 .mtx td.cell.clip .sumv { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 展开后的「最终值」格子：先允许断行，再让格子里自己滚。
+   行本身仍然贴底（sticky），所以内容必须限高 —— 否则整行往上长，超出滚动容器的上半截会被裁掉。 */
+.mtx td.cell.sum.open { vertical-align: top; }
+.mtx td.cell.sum.open .vec {
+  max-height: min(42vh, 340px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mtx td.cell.sum.open .sumv {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  text-overflow: clip;
+}
 
 .vec { display: flex; flex-direction: column; gap: 2px; }
 /* 只作用于三轴行本身；写成 .vec span 会把格子里的变量名也变成 flex，从而不再换行 */
@@ -2866,7 +2880,7 @@ function sumCellHTML(col, fin, vaCount) {
     + escapeHtml(texts[i]) + '</span></span>').join('');
   const title = '最后写入：第 ' + (f.by + 1) + ' 行｜'
     + (nums.some(v => v != null) ? '已代入变量；符号式 ' + sym.map((t, i) => AX_NAMES[i] + ' ' + t).join(' / ') : 'variable / query 原样带入，t = 随时间变化');
-  return '<td class="cell sum' + (clipped ? ' clip' : '') + '" title="' + escapeHtml(title) + '">'
+  return '<td class="cell sum' + (open ? ' open' : '') + (clipped ? ' clip' : '') + '" title="' + escapeHtml(title) + '">'
     + '<div class="vec">' + lines + '</div>' + (long ? xbtnHTML(key, open) : '') + '</td>';
 }
 
