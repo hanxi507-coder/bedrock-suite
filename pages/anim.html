@@ -2421,21 +2421,38 @@ const SAMPLE_GROUPS = [
   {
   id: 'fmbe-full',
   title: 'FMBE 完整版 · wiki.fmbe',
-  note: '按 wiki 的 7 条 playanimation 顺序排；工具只负责把这几段动画按顺序叠起来，表达式细节不在这里复现。',
+  note: '按 wiki 的 7 条 playanimation 顺序排。每条的 stop_expression 变量是这一条私有的：② / ④ 都写 swelling_scale1、scale2，但各自取值不同（4.5714 与 1），叠加时按累乘算，不会互相覆盖。',
   slots: [
     {
       id: 'fmbe-l1',
       anim: 'animation.player.sleeping',
       label: '① animation.player.sleeping',
       note: 'slot controller.animation.fox.move',
-      expr: []
+      expr: [
+        'v.xpos = v.xpos ?? 0', 'v.ypos = v.ypos ?? 0', 'v.zpos = v.zpos ?? 0',
+        'v.xrot = v.xrot ?? 0', 'v.yrot = v.yrot ?? 0', 'v.zrot = v.zrot ?? 0',
+        'v.scale = v.scale ?? 1', 'v.xscale = v.xscale ?? 1', 'v.yscale = v.yscale ?? 1', 'v.zscale = v.zscale ?? 1',
+        'v.xbasepos = v.xbasepos ?? 0', 'v.ybasepos = v.ybasepos ?? 0', 'v.zbasepos = v.zbasepos ?? 0',
+        'v.F.sx = v.scale * v.xscale', 'v.F.sy = v.scale * v.yscale', 'v.F.sz = v.scale * v.zscale',
+        'v.F.r5 = -math.sin(v.xrot)', 'v.F.r2 = -math.sin(v.yrot)', 'v.F.r3 = -math.sin(v.zrot)',
+        'v.F.r4 = math.cos(v.zrot)', 'v.F.r8 = math.cos(v.yrot)',
+        'v.F.r0 = -v.F.r5*v.F.r2*v.F.r3 + v.F.r8*v.F.r4',
+        'v.F.r1 = -v.F.r5*v.F.r2*v.F.r4 - v.F.r8*v.F.r3',
+        'v.F.r6 = -v.F.r5*v.F.r8*v.F.r3 - v.F.r2*v.F.r4',
+        'v.F.r7 = -v.F.r5*v.F.r8*v.F.r4 + v.F.r2*v.F.r3',
+        'v.F.r2 = v.F.r2 * math.cos(v.xrot)', 'v.F.r3 = v.F.r3 * math.cos(v.xrot)',
+        'v.F.r4 = v.F.r4 * math.cos(v.xrot)', 'v.F.r8 = v.F.r8 * math.cos(v.xrot)'
+      ]
     },
     {
       id: 'fmbe-l2',
       anim: 'animation.creeper.swelling',
       label: '② animation.creeper.swelling',
       note: 'slot wiki.fmbe.3axis.d1',
-      expr: []
+      expr: [
+        'v.swelling_scale1 = 32/7 * v.F.sx',
+        'v.swelling_scale2 = 32/7 * v.F.sz * v.F.sx / v.F.sy'
+      ]
     },
     {
       id: 'fmbe-l3',
@@ -2449,28 +2466,42 @@ const SAMPLE_GROUPS = [
       anim: 'animation.creeper.swelling',
       label: '④ animation.creeper.swelling',
       note: 'slot wiki.fmbe.3axis.d2',
-      expr: []
+      expr: [
+        'v.swelling_scale1 = 1',
+        'v.swelling_scale2 = v.F.sy / v.F.sx'
+      ]
     },
     {
       id: 'fmbe-l5',
       anim: 'animation.ender_dragon.neck_head_movement',
       label: '⑤ animation.ender_dragon.neck_head_movement',
       note: 'slot wiki.fmbe.3axis.head',
-      expr: []
+      expr: [
+        'v.head_position_x = 3.5*(((v.xpos-1)*v.F.r0 + (v.ypos-1/128)*v.F.r3 + v.zpos*v.F.r6)/v.F.sx + v.xbasepos)',
+        'v.head_position_y = 8 - 3.5*(((v.xpos-1)*v.F.r2 + (v.ypos-1/128)*v.F.r5 + v.zpos*v.F.r8)/v.F.sz + v.zbasepos)',
+        'v.head_position_z = -3.5*((v.xpos-1)*v.F.r1 + (v.ypos-1/128)*v.F.r4 + v.zpos*v.F.r7)/v.F.sx - (3.5*v.ybasepos + 4.7)*v.F.sy/v.F.sx',
+        'v.head_rotation_x = 90', 'v.head_rotation_y = 0', 'v.head_rotation_z = 0'
+      ]
     },
     {
       id: 'fmbe-l6',
       anim: 'animation.warden.move',
       label: '⑥ animation.warden.move',
       note: 'slot wiki.fmbe.3axis.body_xz',
-      expr: []
+      expr: [
+        'v.body_x_rot = v.F.r5 || v.F.r4 ? math.atan2(-v.F.r5, v.F.r4) : math.atan2(-v.F.r1, -v.F.r2)',
+        'v.body_z_rot = v.F.r5 || v.F.r4 ? math.atan2(v.F.r0, -v.F.r6) : 0',
+        'v.head_x_rot = 0', 'v.head_z_rot = 0'
+      ]
     },
     {
       id: 'fmbe-l7',
       anim: 'animation.player.attack.rotations',
       label: '⑦ animation.player.attack.rotations',
       note: 'slot wiki.fmbe.3axis.body_y',
-      expr: []
+      expr: [
+        'v.attack_body_rot_y = math.asin(v.F.r3)'
+      ]
     }
   ]
 }
