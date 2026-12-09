@@ -985,6 +985,31 @@ body.vscrub .var-in { border-color: var(--accent); }
   color: var(--accent);
 }
 .vref:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 同名变量在别的行上取值不同：名字后面挂一个 ≠ 角标，悬停看各行取值 */
+.vneq {
+  font: 600 9px/1 var(--mono, ui-monospace, monospace);
+  color: #d97706;
+  border: 1px solid currentColor; border-radius: 999px;
+  padding: 0 3px; margin-left: 1px;
+  vertical-align: super; font-style: normal;
+  cursor: help;
+}
+/* 行首角标：本条给了值，但同名的在别的行上是另一个值 */
+.rowneq {
+  display: inline-block; margin-left: 5px;
+  vertical-align: middle; font-size: 9.5px;
+  padding: 1px 4px;
+  white-space: nowrap;
+}
+/* 变量弹窗里：同栈多处、取值不同的说明 */
+.vars-dup {
+  margin-left: 8px; padding: 0 6px;
+  font: 500 10px/1.6 var(--mono, ui-monospace, monospace);
+  color: var(--text-3);
+  border: 1px dashed var(--border-2); border-radius: 999px;
+  white-space: nowrap; cursor: help;
+}
+.vars-dup:hover { color: var(--accent); border-color: var(--accent); }
 /* 从表格点进来时，那一行高亮一下 */
 .vars-sec .var-row.hit { background: rgba(99, 102, 241, .10); border-radius: 6px; }
 /* 关于弹窗 */
@@ -3026,7 +3051,52 @@ function fmtNum(n, base) {
   return s;
 }
 
-function litHTML(v, base) {
+/* 同名变量在各行上的取值：variable.x 在 ② 是 4.5714、在 ④ 是 1 —— 名字一样不代表值一样 */
+function varSlotIndex() {
+  const map = new Map();
+  state.stack.forEach((it, si) => {
+    const own = it.vars || {};
+    Object.keys(own).forEach(k => {
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push({ si: si, alias: it.alias || shortKey(it.animKey), val: own[k] });
+    });
+  });
+  return map;
+}
+
+/* 需要提醒的：同一个名字在 ≥2 行出现，且取值不全相同（含有一行没给值的情况） */
+function varMulti(name, idx) {
+  const list = (idx || varSlotIndex()).get(name);
+  if (!list || list.length < 2) return null;
+  const vals = list.map(o => o.val);
+  const allSame = vals.every(v => v === vals[0]);
+  return allSame ? null : list;
+}
+
+function varMultiTip(list) {
+  return '同名变量，本栈里出现 ' + list.length + ' 次且取值不同：' + list.map(o => {
+    const n = o.si + 1;
+    return '第 ' + n + ' 行 ' + (o.val == null ? '未给值' : fmtNum(o.val, 'scale'));
+  }).join(' · ');
+}
+
+/* 本行自己给了值、但同名的在别的行上取了别的值 —— 行首挂一个 ≠ 角标 */
+function rowConflict(it) {
+  const own = it.vars || {};
+  const idx = varSlotIndex();
+  const hits = [];
+  Object.keys(own).forEach(name => {
+    const list = varMulti(name, idx);
+    if (list) hits.push({ name: name, list: list, val: own[name] });
+  });
+  if (!hits.length) return '';
+  const tip = hits.map(h => h.name + ' = ' + fmtNum(h.val, 'scale') + '（同名的：'
+    + h.list.filter(o => o.alias !== (it.alias || '')).map(o => (o.alias || ('第 ' + (o.si + 1) + ' 行')) + ' ' + (o.val == null ? '未给值' : fmtNum(o.val, 'scale'))).join('、')
+    + '）').join('\n');
+  return '<i class="vneq rowneq" title="' + escapeHtml(tip) + '">≠' + hits.length + '</i>';
+}
+
+function litHTML(v, base, si) {
   if (typeof v === 'string') {
     const th = /\bthis\b/.test(v);
     /* 把 variable./query. 之类的记号包成可点的小按钮：点一下直接打开变量弹窗并定位到它 */
@@ -3047,7 +3117,7 @@ function litValue(v) {
   } catch (e) { return null; }
 }
 
-function chanHTML(ch, base, cuts, clipped) {
+function chanHTML(ch, base, cuts, clipped, si) {
   cuts = cuts || [-1, -1, -1];
   if (ch.kind === 'static') {
     return '<div class="vec">' + ['x', 'y', 'z'].map((ax, i) => {
@@ -3058,7 +3128,7 @@ function chanHTML(ch, base, cuts, clipped) {
       if (cut) tips.push('第 ' + (at + 1) + ' 行把它写成了绝对值（- this），上面这些行在这一轴上的累积不再计入');
       if (sub != null) tips.push('这条原文代入变量后 = ' + fmtNum(sub, base));
       return '<span' + (cut ? ' class="cut"' : '') + (tips.length ? ' title="' + escapeHtml(tips.join(' · ')) + '"' : '') + '>'
-        + '<i>' + ax + '</i>' + litHTML(ch.value[i], base)
+        + '<i>' + ax + '</i>' + litHTML(ch.value[i], base, si)
         + (cut ? '<em class="cutmark" title="这一轴被下面的行用 - this 写成了绝对值，上面的累积不算了">⟂</em>' : '')
         + '</span>';
     }).join('') + '</div>';
@@ -3068,7 +3138,7 @@ function chanHTML(ch, base, cuts, clipped) {
     const jump = JSON.stringify(k.pre) !== JSON.stringify(k.post);
     return '<span' + (jump ? ' class="jump"' : '') + ' title="' + k.t.toFixed(3) + 's' + (jump ? ' · pre/post 跳变' : '') + '">'
       + '<b>' + fmtNum(k.t, 'time') + '</b>'
-      + k.post.map(v => litHTML(v, base)).join('<u>,</u>')
+      + k.post.map(v => litHTML(v, base, si)).join('<u>,</u>')
       + '</span>';
   };
   const cutAll = cuts[0] != null && cuts[0] >= 0;
@@ -3120,6 +3190,7 @@ function rowHead(r, allBones) {
     + '<span class="idx">' + String(r.si + 1).padStart(2, '0') + '</span>'
     + '<span class="key" data-act="toggle" title="' + escapeHtml(it.alias || it.animKey) + '">'
     + escapeHtml(it.alias || shortKey(it.animKey)).replace(/\./g, '.<wbr>') + '</span>'
+    + rowConflict(it)
     + '<span class="acts">'
     + '<button class="icon-btn" data-act="toggle" aria-pressed="' + it.enabled + '" aria-label="' + (it.enabled ? '停用' : '启用') + ' ' + escapeHtml(shortKey(it.animKey)) + '" title="启用 / 停用">' + (it.enabled ? ic('eye') : ic('eyeOff')) + '</button>'
     + '<button class="icon-btn danger" data-act="del" aria-label="移除 ' + escapeHtml(shortKey(it.animKey)) + '" title="移除这一行">' + ic('trash') + '</button>'
@@ -3174,7 +3245,7 @@ function cellHTML(row, col, bounds, shadow) {
       ? ' title="第 ' + (cuts[0] + 1) + ' 行用 - this 把它写成了绝对值，这格上面的累积不算"'
       : '';
   return '<td class="cell' + (dead ? ' dead' : allCut ? ' cutall' : '') + (clipped ? ' clip' : '') + (open ? ' open' : '') + '"' + tip + '>'
-    + chanHTML(hit, col.base, allCut ? [-1, -1, -1] : cuts, clipped)
+    + chanHTML(hit, col.base, allCut ? [-1, -1, -1] : cuts, clipped, row.si)
     + xbtn + '</td>';
 }
 
@@ -4345,8 +4416,13 @@ function initExport() {
 /* ---------- 变量取值弹窗 ---------- */
 function varRowHTML(name) {
   const v = state.vars[name];
+  const list = varMulti(name);
+  const dup = list
+    ? '<span class="vars-dup" title="' + escapeHtml(varMultiTip(list)) + '">同栈 ' + list.length + ' 处：'
+      + list.map(o => (o.val == null ? '—' : fmtNum(o.val, 'scale'))).join(' / ') + '</span>'
+    : '';
   return '<label class="var-row">'
-    + '<code>' + escapeHtml(name) + '</code>'
+    + '<code>' + escapeHtml(name) + '</code>' + dup
     + '<input class="var-in" data-var="' + escapeHtml(name) + '" type="number" step="any" inputmode="decimal"'
     + ' title="按住左右拖动调值：值 = 0.2 × 位移(px)；Shift 时 值 = 2 × 位移，Alt 时 值 = 0.02 × 位移。也可以直接输入数字"'
     + ' placeholder="未设置"' + (v == null ? '' : ' value="' + v + '"') + '>'
