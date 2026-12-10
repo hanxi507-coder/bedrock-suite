@@ -255,6 +255,10 @@ mark{background:color-mix(in srgb,var(--accent) 28%,transparent);color:inherit;b
 .mo-math::-webkit-scrollbar-track{background:transparent}
 .mo-math.fb{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:normal;word-break:break-word}
 .mo-math .pw{background:var(--bg2);border-radius:6px;padding:4px 8px}
+.mo-range{display:inline-flex;align-items:center;gap:3px;margin:3px 0 0 2px;padding:0 6px;border:1px solid var(--border);border-radius:999px;background:var(--bg2);color:var(--text2);font:11.5px/18px var(--mono,ui-monospace,monospace);white-space:nowrap;vertical-align:middle}
+.mo-range i{font-style:normal;color:var(--text3);font-size:10.5px;letter-spacing:.02em}
+.mo-range.unk{color:var(--text3);border-style:dashed}
+.mo-range.grp{margin-left:6px}
 .mo-fail{display:inline-block;width:6px;height:6px;border-radius:50%;background:#ef4444;margin:0 6px 0 1px;vertical-align:1px}
 .mo-raw.is-fb{color:#ef4444;border-left:2px solid #ef4444;padding-left:6px;opacity:.85}
 .mo-raw{margin-top:4px;font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--text3);white-space:pre-wrap;word-break:break-all}
@@ -543,6 +547,182 @@ function moParse(src) {
   const ast = expr(0);
   if (i !== ts.length) throw new Error('trailing');
   return ast;
+}
+
+
+/* ---------- 表达式取值范围（区间估算） ----------
+   目的：在详情里告诉用户这条表达式大致能取到什么数。
+   - 常量 / 四则 / 比较 / 三元 / math.* 常见函数都按区间算
+   - query.* 用「常见取值范围」（anim_time 按动画时长）
+   - variable.* / temp.* / context.* / 未知 query / 未知函数 → 未知（显示 ?）
+   只是估算：交叉项（如 sin(x)*cos(x)）按独立区间放大，范围比真实更宽 */
+const MO_QRANGE = {
+  'query.anim_time': 'anim',
+  'query.life_time': [0, Infinity],
+  'query.modified_distance_moved': [0, Infinity],
+  'query.distance_from_camera': [0, Infinity],
+  'query.walk_distance': [0, Infinity],
+  'query.body_y_rotation': [-180, 180],
+  'query.head_y_rotation': [-180, 180],
+  'query.head_x_rotation': [-180, 180],
+  'query.target_x_rotation': [-90, 90],
+  'query.target_y_rotation': [-180, 180],
+  'query.time_of_day': [0, 1],
+  'query.time_stamp': [0, 24000],
+  'query.moon_phase': [0, 7],
+  'query.day': [0, Infinity],
+  'query.delta_time': [0, 1],
+  'query.frame_alpha': [0, 1],
+  'query.anim_time_scale': [0, Infinity],
+  'query.actor_count': [0, Infinity],
+  'query.armor_slot': [0, 3],
+  'query.sleep_rotation': [-180, 180],
+  'query.body_x_rotation': [-180, 180],
+  'query.head_z_rotation': [-180, 180],
+  'query.ground_speed': [0, Infinity],
+  'query.speed': [0, Infinity],
+  'query.rotation_to_camera': [-180, 180],
+  'query.compass_rotation': [0, 360],
+  'query.cardinal_facing': [0, 5],
+  'query.shake_angle': [-90, 90],
+  'query.shake_time': [0, Infinity],
+  'query.charge_amount': [0, Infinity],
+  'query.modified_swim_distance': [0, Infinity],
+  'query.eye_target_x_rotation': [-90, 90],
+  'query.eye_target_y_rotation': [-180, 180],
+  'query.invulnerable_ticks': [0, Infinity]
+};
+const MO_QBOOL = /^(query\.(is_|has_|in_|all_|any_|blocking|sneaking|sprinting|swimming|sleeping|on_|can_|uses_|is_))|^(query\.(hurt_time|shot_count|scoreboard))/;
+
+function moRFmt(v) {
+  if (v === Infinity) return '+∞';
+  if (v === -Infinity) return '-∞';
+  const a = Math.abs(v);
+  const d = a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3;
+  let t = v.toFixed(d);
+  if (t.indexOf('.') >= 0) t = t.replace(/0+$/, '').replace(/\.$/, '');
+  return t === '-0' ? '0' : t;
+}
+
+function moRangeOf(n, ctx) {
+  const UNK = { ok: false };
+  const R = (lo, hi) => ({ ok: true, lo: Math.min(lo, hi), hi: Math.max(lo, hi) });
+  const both = (x, y, f) => (x.ok && y.ok ? f(x, y) : UNK);
+  switch (n.k) {
+    case 'num': return R(n.v, n.v);
+    case 'str': return UNK;
+    case 'id': {
+      const nm = n.v;
+      if (nm === 'math.pi') return R(Math.PI, Math.PI);
+      if (nm === 'true') return R(1, 1);
+      if (nm === 'false') return R(0, 0);
+      if (nm.indexOf('query.') === 0) {
+        const q = MO_QRANGE[nm];
+        if (q === 'anim') return ctx.len == null ? UNK : R(0, Math.max(0, ctx.len));
+        if (Array.isArray(q)) return R(q[0], q[1]);
+        if (MO_QBOOL.test(nm)) return R(0, 1);
+        /* 表里没有的 query：按名字猜一个宽范围，总比直接「未知」有用 */
+        if (/(_rotation|angle)$/.test(nm)) return R(-180, 180);
+        if (/(_time|_ticks|_distance|_speed|_amount|_count|_slot|_phase)$/.test(nm)) return R(0, Infinity);
+        return UNK;
+      }
+      return UNK;
+    }
+    case 'un': {
+      if (n.op === '!') return R(0, 1);
+      const x = moRangeOf(n.x, ctx);
+      return x.ok ? R(-x.hi, -x.lo) : UNK;
+    }
+    case 'bin': {
+      const l = moRangeOf(n.l, ctx), r = moRangeOf(n.r, ctx);
+      const op = n.op;
+      if (op === '+' || op === '-') return both(l, r, (a, b) => op === '+'
+        ? R(a.lo + b.lo, a.hi + b.hi) : R(a.lo - b.hi, a.hi - b.lo));
+      if (op === '*') return both(l, r, (a, b) => {
+        const c = [a.lo * b.lo, a.lo * b.hi, a.hi * b.lo, a.hi * b.hi];
+        return R(Math.min.apply(null, c), Math.max.apply(null, c));
+      });
+      if (op === '/') return both(l, r, (a, b) => {
+        if (b.lo <= 0 && b.hi >= 0) return { ok: true, lo: -Infinity, hi: Infinity };
+        const c = [a.lo / b.lo, a.lo / b.hi, a.hi / b.lo, a.hi / b.hi];
+        return R(Math.min.apply(null, c), Math.max.apply(null, c));
+      });
+      if (op === '%') return both(l, r, (a, b) => (b.lo > 0 && b.hi < Infinity)
+        ? R(0, b.hi) : { ok: true, lo: -Infinity, hi: Infinity });
+      if (op === '<' || op === '>' || op === '<=' || op === '>=' || op === '==' || op === '!=') return R(0, 1);
+      if (op === '&&' || op === '||') return R(0, 1);
+      return UNK;
+    }
+    case 'tern': {
+      const c = moRangeOf(n.c, ctx);
+      if (c.ok && c.hi === 0) return moRangeOf(n.b, ctx);
+      if (c.ok && c.lo !== 0) return moRangeOf(n.a, ctx);
+      const a = moRangeOf(n.a, ctx), b = moRangeOf(n.b, ctx);
+      if (a.ok && b.ok) return R(Math.min(a.lo, b.lo), Math.max(a.hi, b.hi));
+      return a.ok ? a : (b.ok ? b : UNK);
+    }
+    case 'call': {
+      const fn = n.fn;
+      const A = n.args.map(x => moRangeOf(x, ctx));
+      const one = f => (A.length === 1 && A[0].ok) ? f(A[0]) : UNK;
+      const DEG = Math.PI / 180;
+      switch (fn) {
+        case 'math.sin': case 'math.cos': return one(() => R(-1, 1));
+        case 'math.tan': return one(a => (a.hi - a.lo >= Math.PI || (a.lo / DEG) % 180 === 90) ? UNK : R(-Infinity, Infinity));
+        case 'math.asin': return one(() => R(-90, 90));
+        case 'math.acos': return one(() => R(0, 180));
+        case 'math.atan': return one(() => R(-90, 90));
+        case 'math.atan2': return (A.length === 2 && A[0].ok && A[1].ok) ? R(-180, 180) : UNK;
+        case 'math.abs': return one(a => R(0, Math.max(Math.abs(a.lo), Math.abs(a.hi))));
+        case 'math.floor': return one(a => R(Math.floor(a.lo), Math.floor(a.hi)));
+        case 'math.ceil': return one(a => R(Math.ceil(a.lo), Math.ceil(a.hi)));
+        case 'math.round': return one(a => R(Math.round(a.lo), Math.round(a.hi)));
+        case 'math.trunc': return one(a => R(Math.trunc(a.lo), Math.trunc(a.hi)));
+        case 'math.frac': return one(() => R(0, 1));
+        case 'math.sqrt': return one(a => a.hi < 0 ? UNK : R(Math.sqrt(Math.max(0, a.lo)), Math.sqrt(a.hi)));
+        case 'math.exp': return one(a => R(Math.exp(a.lo), Math.exp(a.hi)));
+        case 'math.ln': return one(a => a.hi <= 0 ? UNK : R(Math.log(Math.max(a.lo, 1e-12)), Math.log(a.hi)));
+        case 'math.mod': return (A.length === 2 && A[1].ok && A[1].lo > 0) ? R(0, A[1].hi) : UNK;
+        case 'math.pow': return (A.length === 2 && A[0].ok && A[1].ok && A[1].lo === A[1].hi && A[1].lo > 0)
+          ? (Math.pow(A[0].lo, A[1].lo) <= Math.pow(A[0].hi, A[1].lo)
+            ? R(Math.pow(A[0].lo, A[1].lo), Math.pow(A[0].hi, A[1].lo))
+            : R(Math.pow(A[0].hi, A[1].lo), Math.pow(A[0].lo, A[1].lo)))
+          : UNK;
+        case 'math.min': return A.length && A.every(a => a.ok) ? R(Math.min.apply(null, A.map(a => a.lo)), Math.min.apply(null, A.map(a => a.hi))) : UNK;
+        case 'math.max': return A.length && A.every(a => a.ok) ? R(Math.max.apply(null, A.map(a => a.lo)), Math.max.apply(null, A.map(a => a.hi))) : UNK;
+        case 'math.clamp': return (A.length === 3 && A.every(a => a.ok) && A[1].lo === A[1].hi && A[2].lo === A[2].hi)
+          ? R(Math.min(Math.max(A[0].lo, A[1].lo), A[2].lo), Math.min(Math.max(A[0].hi, A[1].lo), A[2].lo)) : UNK;
+        case 'math.random': return (A.length === 2 && A[0].ok && A[1].ok && A[0].lo === A[0].hi && A[1].lo === A[1].hi)
+          ? R(Math.min(A[0].lo, A[1].lo), Math.max(A[0].lo, A[1].lo)) : R(0, 1);
+        case 'math.lerp': return (A.length === 3 && A.every(a => a.ok))
+          ? R(Math.min(A[0].lo, A[1].lo), Math.max(A[0].hi, A[1].hi)) : UNK;
+        case 'math.hermite_blend': return R(0, 1);
+        default: return UNK;
+      }
+    }
+  }
+  return UNK;
+}
+
+/* 一条表达式的范围 → 给 UI 用的文字/提示 */
+function moRangeInfo(raw, anim) {
+  if (typeof raw !== 'string' || !moLookExpr(raw)) return null;
+  let ast;
+  try { ast = moParse(raw); } catch (e) { return null; }
+  const len = anim && typeof anim.len === 'number' ? anim.len : null;
+  const r = moRangeOf(ast, { len: len });
+  if (!r || !r.ok) {
+    return { text: '?', unk: true, lo: null, hi: null,
+      tip: '含未知量（variable / temp / context / 不认识的 query 或函数），范围算不出来' };
+  }
+  let text;
+  if (r.lo === r.hi) text = moRFmt(r.lo);
+  else if (r.lo === -Infinity && r.hi === Infinity) text = '任意';
+  else text = moRFmt(r.lo) + ' … ' + moRFmt(r.hi);
+  return { text: text, unk: false, lo: r.lo, hi: r.hi,
+    tip: '估算范围 ' + moRFmt(r.lo) + ' … ' + moRFmt(r.hi)
+      + '（query 按常见取值：anim_time 0…' + (len == null ? '时长未知' : len + 's') + '，body/head Y 旋转 ±180°，时间类 ≥0；sin/cos 取 [-1,1]；variable/temp/context 与未知量按未知处理。'
+      + '交叉相乘的项按独立区间放大，实际范围通常更窄）' };
 }
 
 function moSub(name) {
@@ -1698,6 +1878,15 @@ function renderDetail() {
             <span class="bn">${esc(e.bone)}</span>
             <span class="ch">${e.ch}</span>
             ${e.lines.length > 1 ? `<span class="ax">${(() => { const ax = e.lines.map(l => l.ax); const uniq = new Set(ax).size; return uniq === ax.length && ax.every(a => /^[xyz]$/.test(a)) ? ax.length + ' 个轴' : ax.length + ' 处'; })()}</span>` : ''}
+            ${(() => {
+              const rs = e.lines.map(l => moRangeInfo(l.raw, a)).filter(Boolean);
+              if (!rs.length) return '';
+              if (rs.some(r => r.unk)) return '<span class="mo-range grp unk" title="这组里有算不出范围的表达式（含 variable / temp / context 或未知量）"><i>范围</i>部分未知</span>';
+              const lo = Math.min.apply(null, rs.map(r => r.lo));
+              const hi = Math.max.apply(null, rs.map(r => r.hi));
+              const t = (lo === hi) ? moRFmt(lo) : (lo === -Infinity && hi === Infinity ? '任意' : moRFmt(lo) + ' … ' + moRFmt(hi));
+              return '<span class="mo-range grp" title="整组（各轴/各段）合起来的估算范围"><i>范围</i>' + esc(t) + '</span>';
+            })()}
             <span style="flex:1"></span>
             <button class="btn mini mo-copy" type="button" title="复制这组原文">复制</button>
           </div>
@@ -1716,6 +1905,7 @@ function renderDetail() {
               <div class="mo-line-body" data-raw="${esc(l.raw)}">
                 <div class="mo-math">${mr.ok ? '' : '<span class="mo-fail" title="这条没能解析成公式，已按原文显示"></span>'}${mr.html}</div>
                 ${moValHTML(l.raw)}
+                ${(() => { const rg = moRangeInfo(l.raw, a); return rg ? '<span class="mo-range' + (rg.unk ? ' unk' : '') + '" title="' + esc(rg.tip) + '"><i>范围</i>' + esc(rg.text) + '</span>' : ''; })()}
                 <div class="mo-raw${mr.ok ? '' : ' is-fb'}"${state.moRaw ? '' : ' hidden'}>${esc(l.raw)}</div>
               </div>
             </div>`; }).join('')}
@@ -1731,6 +1921,7 @@ function renderDetail() {
           <span class="seg" id="moRenderMode" role="group" title="表达式排版：HTML（零依赖） / LaTeX（KaTeX）"><button type="button" data-m="html">HTML</button><button type="button" data-m="tex">LaTeX</button></span>
           <button class="btn mini" id="copyMoAll" type="button">复制全部</button>
         </div>
+        <p class="hint mo-range-hint">每条表达式下面的「范围」是按 Molang 语义估的区间：query 取常见取值（<code>anim_time</code> 0…动画时长、朝向类旋转 ±180°、时间/距离类 ≥0），<code>math.sin/cos</code> 取 [-1,1]，比较与布尔量取 [0,1]；<code>variable/temp/context</code> 和没见过的函数算不出来，标成 <b>?</b>。相加减的交叉项按独立区间放大，真实范围通常更窄，所以当参考值看。</p>
         ${rows}`;
     }
   } else {
@@ -1899,7 +2090,7 @@ function renderStats() {
 function render() {
   renderList(); renderDetail(); renderStats();
   const st = A.stats[state.ver] || { anims: 0, files: 0 };
-  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 12-09 13:34</span>`;
+  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 12-10 16:12</span>`;
 }
 
 /* ---------- 版本下拉 ---------- */
@@ -2216,7 +2407,7 @@ function openAbout() {
     + '<div class="ab-kv"><b>上游</b><span>Mojang 官方 <a class="link" href="https://github.com/Mojang/bedrock-samples" target="_blank" rel="noopener">bedrock-samples</a> 的每个 release</span>'
     + '<b>范围</b><span>13 个正式版 · 532 个动画文件 · 5654 条「动画 × 版本」记录（内容去重后 520 份）</span>'
     + '<b>处理</b><span>剔除注释与尾逗号后重新解析；同一份内容只存一次，用前 10 位 sha1 索引</span>'
-    + '<b>构建</b><span>12-09 13:34</span></div>'
+    + '<b>构建</b><span>12-10 16:12</span></div>'
     + '<div class="ab-sec">实现</div>'
     + '<p class="ab-p">单文件 HTML，除可选的 KaTeX 排版外不依赖任何外部库。内置 Molang 词法与语法分析，表达式以 MathML 渲染（可切 LaTeX / 原文），并按「通道 → 变量 → 轴」给出可改性标记。</p>'
     + '<div class="ab-links"><a class="btn" href="https://hanxi507-coder.github.io/bedrock-anim-query/" target="_blank" rel="noopener">线上版本</a><a class="btn" href="https://github.com/hanxi507-coder/bedrock-anim-query" target="_blank" rel="noopener">GitHub 仓库</a></div>'
