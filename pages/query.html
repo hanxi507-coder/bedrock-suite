@@ -608,11 +608,23 @@ function moRFmt(v) {
 function moRangeOf(n, ctx) {
   const UNK = { ok: false };
   const ANY = { ok: true, lo: -Infinity, hi: Infinity };
-  const isAny = r => r.ok && r.lo === -Infinity && r.hi === Infinity;
-  const finite = r => r.ok && isFinite(r.lo) && isFinite(r.hi);
-  const orAny = r => (r.ok && (isFinite(r.lo) || isFinite(r.hi))) ? r : ANY;
+  const C = { ok: true, c: true };                       /* query / this 这类：定值，但不知道是多少 */
+  const isAny = r => r.ok && !r.c && r.lo === -Infinity && r.hi === Infinity;
+  const isC = r => r.ok && !!r.c;
   const R = (lo, hi) => ({ ok: true, lo: Math.min(lo, hi), hi: Math.max(lo, hi) });
-  const both = (x, y, f) => (x.ok && y.ok ? f(x, y) : UNK);
+  const num = r => r.ok && !r.c && isFinite(r.lo) && isFinite(r.hi);
+  const DEG = Math.PI / 180;
+
+  /* 两个区间合成一个「可能是 x 也可能是 y」的结果 */
+  const join = (a, b) => {
+    if (!a.ok && !b.ok) return UNK;
+    if (!a.ok) return b;
+    if (!b.ok) return a;
+    if (isAny(a) || isAny(b)) return ANY;
+    if (isC(a) || isC(b)) return C;
+    return R(Math.min(a.lo, b.lo), Math.max(a.hi, b.hi));
+  };
+
   switch (n.k) {
     case 'num': return R(n.v, n.v);
     case 'str': return UNK;
@@ -621,97 +633,105 @@ function moRangeOf(n, ctx) {
       if (nm === 'math.pi') return R(Math.PI, Math.PI);
       if (nm === 'true') return R(1, 1);
       if (nm === 'false') return R(0, 0);
-      if (nm.indexOf('query.') === 0) {
-        const q = MO_QRANGE[nm];
-        if (q === 'anim') return ctx.len == null ? UNK : R(0, Math.max(0, ctx.len));
-        if (Array.isArray(q)) return R(q[0], q[1]);
-        if (MO_QBOOL.test(nm)) return R(0, 1);
-        /* 表里没有的 query：按名字猜一个宽范围，总比直接「未知」有用 */
-        if (/(_rotation|angle)$/.test(nm)) return R(-180, 180);
-        if (/(_time|_ticks|_distance|_speed|_amount|_count|_slot|_phase)$/.test(nm)) return R(0, Infinity);
-        return ANY;
-      }
-      /* 未知量是「任意实数」，不是「算不出来」：乘个常数、减个 this 仍然是全体实数 */
+      /* query：同一帧里就是一个确定的数，只是我们不知道它多少 → 当常数 */
+      if (nm.indexOf('query.') === 0) return C;
+      /* variable / temp / context / this：可能是任何实数 */
       return ANY;
     }
     case 'un': {
-      if (n.op === '!') return R(0, 1);
+      if (n.op === '!') return C;
       const x = moRangeOf(n.x, ctx);
-      return x.ok ? R(-x.hi, -x.lo) : UNK;
+      if (!x.ok) return UNK;
+      if (isC(x)) return C;
+      if (isAny(x)) return ANY;
+      return R(-x.hi, -x.lo);
     }
     case 'bin': {
       const l = moRangeOf(n.l, ctx), r = moRangeOf(n.r, ctx);
+      if (!l.ok || !r.ok) return UNK;
       const op = n.op;
-      if (op === '+' || op === '-') return both(l, r, (a, b) => {
-        if (isAny(a) || isAny(b)) return ANY;
-        const lo = op === '+' ? a.lo + b.lo : a.lo - b.hi;
-        const hi = op === '+' ? a.hi + b.hi : a.hi - b.lo;
-        return (isNaN(lo) || isNaN(hi)) ? ANY : R(lo, hi);
-      });
-      if (op === '*') return both(l, r, (a, b) => {
-        const z = x => x.lo === 0 && x.hi === 0;
-        if (z(a) || z(b)) return R(0, 0);
-        if (isAny(a) || isAny(b)) return ANY;
-        const c = [a.lo * b.lo, a.lo * b.hi, a.hi * b.lo, a.hi * b.hi].filter(x => !isNaN(x));
-        if (!c.length || c.some(x => !isFinite(x))) return ANY;
+      if (op === '&&' || op === '||' || op === '<' || op === '>' || op === '<=' || op === '>=' || op === '==' || op === '!=') return C;
+      const zero = x => x.ok && !x.c && x.lo === 0 && x.hi === 0;
+      if (op === '*' && (zero(l) || zero(r))) return R(0, 0);
+      if (isAny(l) || isAny(r)) return ANY;
+      if (isC(l) || isC(r)) return C;
+      if (op === '+') return R(l.lo + r.lo, l.hi + r.hi);
+      if (op === '-') return R(l.lo - r.hi, l.hi - r.lo);
+      if (op === '*') {
+        const c = [l.lo * r.lo, l.lo * r.hi, l.hi * r.lo, l.hi * r.hi];
         return R(Math.min.apply(null, c), Math.max.apply(null, c));
-      });
-      if (op === '/') return both(l, r, (a, b) => {
-        if (b.lo <= 0 && b.hi >= 0) return ANY;
-        if (isAny(a) || isAny(b)) return ANY;
-        const c = [a.lo / b.lo, a.lo / b.hi, a.hi / b.lo, a.hi / b.hi].filter(x => !isNaN(x));
-        if (!c.length || c.some(x => !isFinite(x))) return ANY;
+      }
+      if (op === '/') {
+        if (r.lo <= 0 && r.hi >= 0) return ANY;
+        const c = [l.lo / r.lo, l.lo / r.hi, l.hi / r.lo, l.hi / r.hi];
         return R(Math.min.apply(null, c), Math.max.apply(null, c));
-      });
-      if (op === '%') return both(l, r, (a, b) => (b.lo > 0 && b.hi < Infinity)
-        ? R(0, b.hi) : ANY);
-      if (op === '<' || op === '>' || op === '<=' || op === '>=' || op === '==' || op === '!=') return R(0, 1);
-      if (op === '&&' || op === '||') return R(0, 1);
+      }
+      if (op === '%') return (r.lo > 0 && r.hi < Infinity) ? R(0, r.hi) : ANY;
       return UNK;
     }
     case 'tern': {
       const c = moRangeOf(n.c, ctx);
-      if (c.ok && c.hi === 0) return moRangeOf(n.b, ctx);
-      if (c.ok && c.lo !== 0) return moRangeOf(n.a, ctx);
       const a = moRangeOf(n.a, ctx), b = moRangeOf(n.b, ctx);
-      if (a.ok && b.ok) return R(Math.min(a.lo, b.lo), Math.max(a.hi, b.hi));
-      return a.ok ? a : (b.ok ? b : UNK);
+      if (!c.ok) return join(a, b);
+      if (num(c)) return (c.lo > 0 || c.hi > 0) ? a : b;
+      return join(a, b);                                  /* 条件定值但未知 → 两支都可能 */
     }
     case 'call': {
-      const fn = n.fn;
+      /* 裸函数名（sin / cos / lerp…）与 math.* 等价 */
+      const ALIAS = { sin: 'math.sin', cos: 'math.cos', tan: 'math.tan', asin: 'math.asin', acos: 'math.acos',
+        atan: 'math.atan', atan2: 'math.atan2', abs: 'math.abs', ceil: 'math.ceil', floor: 'math.floor',
+        round: 'math.round', trunc: 'math.trunc', frac: 'math.frac', sqrt: 'math.sqrt', exp: 'math.exp',
+        ln: 'math.ln', pow: 'math.pow', mod: 'math.mod', min: 'math.min', max: 'math.max',
+        clamp: 'math.clamp', lerp: 'math.lerp', random: 'math.random', hermite_blend: 'math.hermite_blend' };
+      const fn = ALIAS[n.fn] || n.fn;
       const A = n.args.map(x => moRangeOf(x, ctx));
-      const one = f => (A.length === 1 && A[0].ok) ? f(A[0]) : UNK;
-      const DEG = Math.PI / 180;
+      if (A.some(a => !a.ok)) return UNK;
+      const anyArg = A.some(isC);
+      const anyReal = A.some(isAny);
+      const one = A[0];
+      /* 参数是「定值」→ 结果也是定值；参数有任意实数 → 看函数能不能夹住 */
       switch (fn) {
-        case 'math.sin': case 'math.cos': return one(() => R(-1, 1));
-        case 'math.tan': return one(a => (a.hi - a.lo >= Math.PI || (a.lo / DEG) % 180 === 90) ? UNK : R(-Infinity, Infinity));
-        case 'math.asin': return one(() => R(-90, 90));
-        case 'math.acos': return one(() => R(0, 180));
-        case 'math.atan': return one(() => R(-90, 90));
-        case 'math.atan2': return (A.length === 2 && A[0].ok && A[1].ok) ? R(-180, 180) : UNK;
-        case 'math.abs': return one(a => R(0, Math.max(Math.abs(a.lo), Math.abs(a.hi))));
-        case 'math.floor': return one(a => R(Math.floor(a.lo), Math.floor(a.hi)));
-        case 'math.ceil': return one(a => R(Math.ceil(a.lo), Math.ceil(a.hi)));
-        case 'math.round': return one(a => R(Math.round(a.lo), Math.round(a.hi)));
-        case 'math.trunc': return one(a => R(Math.trunc(a.lo), Math.trunc(a.hi)));
-        case 'math.frac': return one(() => R(0, 1));
-        case 'math.sqrt': return one(a => a.hi < 0 ? UNK : R(Math.sqrt(Math.max(0, a.lo)), Math.sqrt(a.hi)));
-        case 'math.exp': return one(a => R(Math.exp(a.lo), Math.exp(a.hi)));
-        case 'math.ln': return one(a => a.hi <= 0 ? UNK : R(Math.log(Math.max(a.lo, 1e-12)), Math.log(a.hi)));
-        case 'math.mod': return (A.length === 2 && A[1].ok && A[1].lo > 0) ? R(0, A[1].hi) : UNK;
-        case 'math.pow': return (A.length === 2 && A[0].ok && A[1].ok && A[1].lo === A[1].hi && A[1].lo > 0)
-          ? (Math.pow(A[0].lo, A[1].lo) <= Math.pow(A[0].hi, A[1].lo)
-            ? R(Math.pow(A[0].lo, A[1].lo), Math.pow(A[0].hi, A[1].lo))
-            : R(Math.pow(A[0].hi, A[1].lo), Math.pow(A[0].lo, A[1].lo)))
-          : UNK;
-        case 'math.min': return A.length && A.every(a => a.ok) ? R(Math.min.apply(null, A.map(a => a.lo)), Math.min.apply(null, A.map(a => a.hi))) : UNK;
-        case 'math.max': return A.length && A.every(a => a.ok) ? R(Math.max.apply(null, A.map(a => a.lo)), Math.max.apply(null, A.map(a => a.hi))) : UNK;
-        case 'math.clamp': return (A.length === 3 && A.every(a => a.ok) && A[1].lo === A[1].hi && A[2].lo === A[2].hi)
-          ? R(Math.min(Math.max(A[0].lo, A[1].lo), A[2].lo), Math.min(Math.max(A[0].hi, A[1].lo), A[2].lo)) : UNK;
-        case 'math.random': return (A.length === 2 && A[0].ok && A[1].ok && A[0].lo === A[0].hi && A[1].lo === A[1].hi)
+        case 'math.sin': case 'math.cos': case 'math.tan':
+        case 'math.asin': case 'math.acos': case 'math.atan':
+          if (anyArg) return C;
+          if (num(one) && one.lo === one.hi) {
+            const v = one.lo;
+            const out = fn === 'math.sin' ? Math.sin(v * DEG) : fn === 'math.cos' ? Math.cos(v * DEG)
+              : fn === 'math.tan' ? Math.tan(v * DEG) : fn === 'math.asin' ? Math.asin(v) / DEG
+              : fn === 'math.acos' ? Math.acos(v) / DEG : Math.atan(v) / DEG;
+            return isFinite(out) ? R(out, out) : UNK;
+          }
+          if (fn === 'math.sin' || fn === 'math.cos') return R(-1, 1);
+          if (fn === 'math.asin' || fn === 'math.atan') return R(-90, 90);
+          if (fn === 'math.acos') return R(0, 180);
+          return ANY;
+        case 'math.atan2': return (A.length === 2 && !anyArg && A.every(num) && A[0].lo === A[0].hi && A[1].lo === A[1].hi)
+          ? R(Math.atan2(A[0].lo, A[1].lo) / DEG, Math.atan2(A[0].lo, A[1].lo) / DEG)
+          : (anyArg ? C : R(-180, 180));
+        case 'math.abs': return anyArg ? C : (num(one) ? R(0, Math.max(Math.abs(one.lo), Math.abs(one.hi))) : R(0, Infinity));
+        case 'math.floor': case 'math.ceil': case 'math.round': case 'math.trunc':
+          return anyArg ? C : (num(one) ? R(Math[fn.slice(5)](one.lo), Math[fn.slice(5)](one.hi)) : ANY);
+        case 'math.frac': return anyArg ? C : R(0, 1);
+        case 'math.sqrt': return anyArg ? C : (num(one) ? (one.hi < 0 ? UNK : R(Math.sqrt(Math.max(0, one.lo)), Math.sqrt(one.hi))) : R(0, Infinity));
+        case 'math.exp': return anyArg ? C : (num(one) ? R(Math.exp(one.lo), Math.exp(one.hi)) : R(0, Infinity));
+        case 'math.ln': return anyArg ? C : (num(one) ? (one.hi <= 0 ? UNK : R(Math.log(Math.max(one.lo, 1e-12)), Math.log(one.hi))) : ANY);
+        case 'math.mod': return anyArg ? C : ((A[1] && num(A[1]) && A[1].lo > 0) ? R(0, A[1].hi) : ANY);
+        case 'math.pow': return anyArg ? C : UNK;
+        case 'math.min': return anyArg ? C : (A.every(num) ? R(Math.min.apply(null, A.map(a => a.lo)), Math.min.apply(null, A.map(a => a.hi))) : ANY);
+        case 'math.max': return anyArg ? C : (A.every(num) ? R(Math.max.apply(null, A.map(a => a.lo)), Math.max.apply(null, A.map(a => a.hi))) : ANY);
+        case 'math.clamp': {
+          const lo = A[1], hi = A[2];
+          if (num(lo) && num(hi) && lo.lo === lo.hi && hi.lo === hi.hi) {
+            const L = lo.lo, H = hi.lo;
+            if (num(A[0])) return R(Math.min(Math.max(A[0].lo, L), H), Math.min(Math.max(A[0].hi, L), H));
+            return R(L, H);                                /* 任意实数 / 定值，被夹在 [L,H] */
+          }
+          return anyReal ? ANY : C;
+        }
+        case 'math.random': return (A.length === 2 && num(A[0]) && num(A[1]))
           ? R(Math.min(A[0].lo, A[1].lo), Math.max(A[0].lo, A[1].lo)) : R(0, 1);
-        case 'math.lerp': return (A.length === 3 && A.every(a => a.ok))
-          ? R(Math.min(A[0].lo, A[1].lo), Math.max(A[0].hi, A[1].hi)) : UNK;
+        case 'math.lerp': return (A.length === 3 && num(A[0]) && num(A[1]))
+          ? R(Math.min(A[0].lo, A[1].lo), Math.max(A[0].hi, A[1].hi)) : ANY;
         case 'math.hermite_blend': return R(0, 1);
         default: return UNK;
       }
@@ -729,7 +749,11 @@ function moRangeInfo(raw, anim) {
   const r = moRangeOf(ast, { len: len });
   if (!r || !r.ok) {
     return { text: '?', unk: true, lo: null, hi: null,
-      tip: '含未知量（variable / temp / context / 不认识的 query 或函数），范围算不出来' };
+      tip: '这条解析不出来，算不了范围' };
+  }
+  if (r.c) {
+    return { text: '常数', c: true, lo: null, hi: null,
+      tip: '整条只由 query / 常量组成：同一帧里它就是一个确定的数，只是具体值取决于运行时的 query，所以不显示区间' };
   }
   let text;
   if (r.lo === r.hi) text = moRFmt(r.lo);
@@ -738,9 +762,9 @@ function moRangeInfo(raw, anim) {
   else if (r.hi === Infinity) text = '≥ ' + moRFmt(r.lo);
   else text = moRFmt(r.lo) + ' … ' + moRFmt(r.hi);
   return { text: text, unk: false, lo: r.lo, hi: r.hi,
-    tip: '估算范围 ' + moRFmt(r.lo) + ' … ' + moRFmt(r.hi)
-      + '（query 按常见取值：anim_time 0…' + (len == null ? '时长未知' : len + 's') + '，body/head Y 旋转 ±180°，时间类 ≥0；sin/cos 取 [-1,1]；variable/temp/context 与未知量按「任意实数」处理，进 sin/cos、clamp 这类函数才会被夹住。'
-      + '相加减的交叉项按独立区间放大，实际范围通常更窄）' };
+    tip: '估算范围 ' + (r.lo === -Infinity && r.hi === Infinity ? '任意实数' : (r.lo === -Infinity ? '≤ ' + moRFmt(r.hi) : r.hi === Infinity ? '≥ ' + moRFmt(r.lo) : moRFmt(r.lo) + ' … ' + moRFmt(r.hi)))
+      + '（query 当常数看——同一帧是定值；variable / temp / context / this 当任意实数；sin/cos 取 [-1,1]。'
+      + '交叉相乘的项按独立区间放大，实际范围通常更窄）' };
 }
 
 function moSub(name) {
@@ -1900,13 +1924,17 @@ function renderDetail() {
               const rs = e.lines.map(l => moRangeInfo(l.raw, a)).filter(Boolean);
               if (!rs.length) return '';
               if (rs.some(r => r.unk)) return '<span class="mo-range grp unk" title="这组里有解析不出来、算不了范围的表达式"><i>范围</i>部分未知</span>';
-              const lo = Math.min.apply(null, rs.map(r => r.lo));
-              const hi = Math.max.apply(null, rs.map(r => r.hi));
-              const t = (lo === hi) ? moRFmt(lo)
+              const ns = rs.filter(r => !r.c);
+              const cs = rs.length - ns.length;
+              if (!ns.length) return '<span class="mo-range grp" title="整组只由 query / 常量决定：同一帧是一个定值"><i>范围</i>常数</span>';
+              const lo = Math.min.apply(null, ns.map(r => r.lo));
+              const hi = Math.max.apply(null, ns.map(r => r.hi));
+              let t = (lo === hi) ? moRFmt(lo)
                 : (lo === -Infinity && hi === Infinity) ? '任意实数'
                 : (lo === -Infinity) ? '≤ ' + moRFmt(hi)
                 : (hi === Infinity) ? '≥ ' + moRFmt(lo)
                 : moRFmt(lo) + ' … ' + moRFmt(hi);
+              if (cs) t += ' · 另 ' + cs + ' 处常数';
               return '<span class="mo-range grp" title="整组（各轴/各段）合起来的估算范围"><i>范围</i>' + esc(t) + '</span>';
             })()}
             <span style="flex:1"></span>
@@ -1943,7 +1971,7 @@ function renderDetail() {
           <span class="seg" id="moRenderMode" role="group" title="表达式排版：HTML（零依赖） / LaTeX（KaTeX）"><button type="button" data-m="html">HTML</button><button type="button" data-m="tex">LaTeX</button></span>
           <button class="btn mini" id="copyMoAll" type="button">复制全部</button>
         </div>
-        <p class="hint mo-range-hint">每条表达式下面的「范围」是按 Molang 语义估的区间：query 取常见取值（<code>anim_time</code> 0…动画时长、朝向类旋转 ±180°、时间/距离类 ≥0），<code>math.sin/cos</code> 取 [-1,1]，比较与布尔量取 [0,1]；<code>variable/temp/context</code> 和没见过的函数算不出来，标成 <b>?</b>。相加减的交叉项按独立区间放大，真实范围通常更窄，所以当参考值看。</p>
+        <p class="hint mo-range-hint">每条表达式下面的「范围」是按 Molang 语义估的区间：<code>query</code> 一律当<b>常数</b>看（同一帧是定值，只是多少取决于运行时），<code>variable/temp/context/this</code> 当<b>任意实数</b>，<code>math.sin/cos</code> 取 [-1,1]，<code>clamp</code> 之类会把范围夹住；只有解析不出来的才标 <b>?</b>。相加减的交叉项按独立区间放大，真实范围通常更窄，所以当参考值看。</p>
         ${rows}`;
     }
   } else {
@@ -2112,7 +2140,7 @@ function renderStats() {
 function render() {
   renderList(); renderDetail(); renderStats();
   const st = A.stats[state.ver] || { anims: 0, files: 0 };
-  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 12-10 16:23</span>`;
+  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 12-10 16:26</span>`;
 }
 
 /* ---------- 版本下拉 ---------- */
@@ -2429,7 +2457,7 @@ function openAbout() {
     + '<div class="ab-kv"><b>上游</b><span>Mojang 官方 <a class="link" href="https://github.com/Mojang/bedrock-samples" target="_blank" rel="noopener">bedrock-samples</a> 的每个 release</span>'
     + '<b>范围</b><span>13 个正式版 · 532 个动画文件 · 5654 条「动画 × 版本」记录（内容去重后 520 份）</span>'
     + '<b>处理</b><span>剔除注释与尾逗号后重新解析；同一份内容只存一次，用前 10 位 sha1 索引</span>'
-    + '<b>构建</b><span>12-10 16:23</span></div>'
+    + '<b>构建</b><span>12-10 16:26</span></div>'
     + '<div class="ab-sec">实现</div>'
     + '<p class="ab-p">单文件 HTML，除可选的 KaTeX 排版外不依赖任何外部库。内置 Molang 词法与语法分析，表达式以 MathML 渲染（可切 LaTeX / 原文），并按「通道 → 变量 → 轴」给出可改性标记。</p>'
     + '<div class="ab-links"><a class="btn" href="https://hanxi507-coder.github.io/bedrock-anim-query/" target="_blank" rel="noopener">线上版本</a><a class="btn" href="https://github.com/hanxi507-coder/bedrock-anim-query" target="_blank" rel="noopener">GitHub 仓库</a></div>'
