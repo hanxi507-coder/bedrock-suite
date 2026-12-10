@@ -457,7 +457,7 @@ const MO_SYM = { '*': '·', '/': ' / ', '+': ' + ', '-': ' − ', '%': ' mod ', 
 
 function moLookExpr(str) {
   if (str.length < 4) return false;
-  if (/\bthis\b/.test(str)) return true;
+
   if (!/[A-Za-z_]/.test(str)) return false;
   return /[+\-*/%?:()<>=!]|math\.|query\.|variable\.|temp\.|context\./.test(str);
 }
@@ -743,6 +743,8 @@ function moRangeOf(n, ctx) {
 /* 一条表达式的范围 → 给 UI 用的文字/提示 */
 function moRangeInfo(raw, anim) {
   if (typeof raw !== 'string' || !moLookExpr(raw)) return null;
+  /* 含 this（读上一行累计）的表达式没有确定范围，直接不显示 */
+  if (/\bthis\b/.test(raw)) return null;
   let ast;
   try { ast = moParse(raw); } catch (e) { return null; }
   const len = anim && typeof anim.len === 'number' ? anim.len : null;
@@ -1971,7 +1973,7 @@ function renderDetail() {
           <span class="seg" id="moRenderMode" role="group" title="表达式排版：HTML（零依赖） / LaTeX（KaTeX）"><button type="button" data-m="html">HTML</button><button type="button" data-m="tex">LaTeX</button></span>
           <button class="btn mini" id="copyMoAll" type="button">复制全部</button>
         </div>
-        <p class="hint mo-range-hint">每条表达式下面的「范围」是按 Molang 语义估的区间：<code>query</code> 一律当<b>常数</b>看（同一帧是定值，只是多少取决于运行时），<code>variable/temp/context/this</code> 当<b>任意实数</b>，<code>math.sin/cos</code> 取 [-1,1]，<code>clamp</code> 之类会把范围夹住；只有解析不出来的才标 <b>?</b>。相加减的交叉项按独立区间放大，真实范围通常更窄，所以当参考值看。</p>
+        <p class="hint mo-range-hint">每条表达式下面的「范围」是按 Molang 语义估的区间：<code>query</code> 一律当<b>常数</b>看（同一帧是定值，只是多少取决于运行时），<code>variable/temp/context</code> 当<b>任意实数</b>，含 <code>this</code> 的式子不显示范围（要看上一行的累计），<code>math.sin/cos</code> 取 [-1,1]，<code>clamp</code> 之类会把范围夹住；只有解析不出来的才标 <b>?</b>。相加减的交叉项按独立区间放大，真实范围通常更窄，所以当参考值看。</p>
         ${rows}`;
     }
   } else {
@@ -2140,7 +2142,7 @@ function renderStats() {
 function render() {
   renderList(); renderDetail(); renderStats();
   const st = A.stats[state.ver] || { anims: 0, files: 0 };
-  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 12-10 16:26</span>`;
+  $('#status').innerHTML = `<span>骨骼查询</span><span class="sep">·</span><span>${esc(state.ver)}</span><span class="sep">·</span><span>${st.anims} 个动画</span><span class="sep">·</span><span>${A.tags.length} 个版本可选</span><span class="sep">·</span><span>构建 12-10 16:27</span>`;
 }
 
 /* ---------- 版本下拉 ---------- */
@@ -2457,7 +2459,7 @@ function openAbout() {
     + '<div class="ab-kv"><b>上游</b><span>Mojang 官方 <a class="link" href="https://github.com/Mojang/bedrock-samples" target="_blank" rel="noopener">bedrock-samples</a> 的每个 release</span>'
     + '<b>范围</b><span>13 个正式版 · 532 个动画文件 · 5654 条「动画 × 版本」记录（内容去重后 520 份）</span>'
     + '<b>处理</b><span>剔除注释与尾逗号后重新解析；同一份内容只存一次，用前 10 位 sha1 索引</span>'
-    + '<b>构建</b><span>12-10 16:26</span></div>'
+    + '<b>构建</b><span>12-10 16:27</span></div>'
     + '<div class="ab-sec">实现</div>'
     + '<p class="ab-p">单文件 HTML，除可选的 KaTeX 排版外不依赖任何外部库。内置 Molang 词法与语法分析，表达式以 MathML 渲染（可切 LaTeX / 原文），并按「通道 → 变量 → 轴」给出可改性标记。</p>'
     + '<div class="ab-links"><a class="btn" href="https://hanxi507-coder.github.io/bedrock-anim-query/" target="_blank" rel="noopener">线上版本</a><a class="btn" href="https://github.com/hanxi507-coder/bedrock-anim-query" target="_blank" rel="noopener">GitHub 仓库</a></div>'
